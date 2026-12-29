@@ -1,4 +1,4 @@
-# Weekly Project Feedback Tool — v1 Backlog
+# Statusloop — v1 Backlog
 
 _Last updated: 2026-12-29_
 
@@ -10,7 +10,7 @@ Every task can be done in one session. Each one says what it assumes already exi
 
 ## 1. Set up an empty project with a passing test
 Goal: Create an empty Next.js project with one test that passes.
-Description: Create a Next.js app (App Router, TypeScript, strict mode) in the repository root, with ESLint and Prettier set up. Add Vitest with one trivial passing test, plus `test`, `lint` and `typecheck` scripts in `package.json`. Write a short README explaining how to install, run the dev server and run the tests.
+Description: Create a Next.js app (App Router, TypeScript, strict mode) in the repository root, with ESLint and Prettier set up. Add Vitest with one trivial passing test, plus `test`, `lint` and `typecheck` scripts in `package.json`. Add setup instructions to the existing README: how to install, run the dev server and run the tests.
 
 ## 2. Add continuous integration
 Goal: Every push and pull request runs lint, typecheck and tests automatically.

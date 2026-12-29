@@ -1,4 +1,4 @@
-# Weekly Project Feedback Tool — v1 Data Model
+# Statusloop — v1 Data Model
 
 _Last updated: 2026-12-29_
 
