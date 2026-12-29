@@ -101,4 +101,5 @@ v1 solves scattered feedback by giving people **one place to respond**, not by g
 
 - ~~Choose tech stack~~ — done (see Tech stack)
 - ~~Define data model~~ — done, see [data-model.md](data-model.md)
+- ~~Write v1 backlog~~ — done, see [tasks.md](tasks.md)
 - Sketch main screens
