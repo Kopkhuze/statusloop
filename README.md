@@ -56,6 +56,29 @@ cd statusloop
 npm install
 ```
 
+### Start the local database
+
+You need [Docker](https://www.docker.com/) for the local PostgreSQL database.
+
+```bash
+cp .env.example .env
+docker compose up -d
+npm run db:migrate
+```
+
+`.env` holds `DATABASE_URL`, which points at the database from `docker-compose.yml`. It is gitignored; keep real connection strings out of the code. The database tests need it running, so start the database before `npm test`.
+
+### Change the database schema
+
+Tables are defined with Drizzle in `db/schema.ts`, and the app gets its database client from `db/index.ts`. After changing the schema:
+
+```bash
+npm run db:generate   # writes a new migration to drizzle/
+npm run db:migrate    # applies pending migrations to the database
+```
+
+Commit the generated files in `drizzle/` with the schema change.
+
 ### Run the dev server
 
 ```bash
@@ -74,9 +97,11 @@ Then open [http://localhost:3000](http://localhost:3000). The page reloads as yo
 | `npm run typecheck`    | Generates Next.js route types and checks TypeScript        |
 | `npm run format`       | Formats every file with Prettier                           |
 | `npm run format:check` | Reports files that aren't formatted, without changing them |
+| `npm run db:generate`  | Creates a migration from changes to `db/schema.ts`         |
+| `npm run db:migrate`   | Applies pending migrations to the database                 |
 
 Tests live next to the code they cover, or in `tests/`, and are named `*.test.ts`.
 
 ### Continuous integration
 
-Every push and pull request runs `lint`, `typecheck`, `format:check` and `test` on Node 24 with GitHub Actions (`.github/workflows/ci.yml`). The run fails if any of them fails, and the failed step shows which check it was.
+Every push and pull request runs `lint`, `typecheck`, `format:check` and `test` on Node 24 with GitHub Actions (`.github/workflows/ci.yml`). A PostgreSQL service is started for the run, and migrations are applied before the tests. The run fails if any of them fails, and the failed step shows which check it was.
