@@ -107,6 +107,27 @@ describe("forOrganization", () => {
     expect(await labelsIn(orgB)).toEqual(["b1"]);
   });
 
+  it("keeps queries scoped inside a transaction", async () => {
+    const seen = await a().transaction(async (tx) => {
+      await tx.insert(rows, { label: "a3" });
+      expect(() => tx.insert(rows, { label: "x", orgId: orgB })).toThrow(
+        TenantScopeError,
+      );
+      return (await tx.select(rows)).map((row) => row.label).sort();
+    });
+    expect(seen).toEqual(["a1", "a2", "a3"]);
+  });
+
+  it("rolls the whole transaction back when it fails", async () => {
+    await expect(
+      a().transaction(async (tx) => {
+        await tx.insert(rows, { label: "a3" });
+        throw new Error("boom");
+      }),
+    ).rejects.toThrow("boom");
+    expect(await labelsIn(orgA)).toEqual(["a1", "a2"]);
+  });
+
   it("needs an organization ID", () => {
     expect(() => forOrganization("")).toThrow(TenantScopeError);
   });

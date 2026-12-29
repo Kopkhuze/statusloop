@@ -17,9 +17,19 @@ import { auth } from "@/lib/auth";
 /** A company-owned table: it has an `orgId` property (column `org_id`). */
 export type OrgTable = PgTable & { orgId: PgColumn };
 
-type OrgInsertValue<T extends OrgTable> = Omit<PgInsertValue<T>, "orgId"> & {
+// The shared connection, or a transaction on it.
+type Executor = Omit<typeof db, "$client">;
+
+type OrgInsertValue<T extends OrgTable> = Omit<T["$inferInsert"], "orgId"> & {
   orgId?: string;
 };
+
+// A select on one table: await it for the rows, or narrow it first.
+export interface ScopedSelect<Row> extends PromiseLike<Row[]> {
+  orderBy(...columns: (PgColumn | SQL)[]): ScopedSelect<Row>;
+  limit(count: number): ScopedSelect<Row>;
+  offset(count: number): ScopedSelect<Row>;
+}
 
 export class TenantScopeError extends Error {
   name = "TenantScopeError";
@@ -58,7 +68,19 @@ export function forOrganization(orgId: string) {
   if (!orgId) {
     throw new TenantScopeError("An organization ID is required.");
   }
+  return {
+    ...scopedQueries(orgId, db),
 
+    /** Runs `work` in a transaction, with queries still scoped to this organization. */
+    transaction<R>(work: (tx: ScopedQueries) => Promise<R>) {
+      return db.transaction((tx) => work(scopedQueries(orgId, tx)));
+    },
+  };
+}
+
+export type ScopedQueries = ReturnType<typeof scopedQueries>;
+
+function scopedQueries(orgId: string, executor: Executor) {
   const scoped = (table: OrgTable, where?: SQL) =>
     and(eq(table.orgId, orgId), where);
 
@@ -74,11 +96,17 @@ export function forOrganization(orgId: string) {
     orgId,
 
     /** Rows of `table` in this organization that also match `where`. */
-    select<T extends OrgTable>(table: T, where?: SQL) {
-      return db
+    select<T extends OrgTable>(
+      table: T,
+      where?: SQL,
+    ): ScopedSelect<T["$inferSelect"]> {
+      // Drizzle can't infer the row type for a generic table, so name it here.
+      return executor
         .select()
         .from(table as PgTable)
-        .where(scoped(table, where));
+        .where(scoped(table, where)) as unknown as ScopedSelect<
+        T["$inferSelect"]
+      >;
     },
 
     /** Inserts rows into this organization; `orgId` is filled in. */
@@ -90,7 +118,7 @@ export function forOrganization(orgId: string) {
         checkOrgId(row.orgId);
         return { ...row, orgId } as PgInsertValue<T>;
       });
-      return db.insert(table).values(rows);
+      return executor.insert(table).values(rows);
     },
 
     /** Updates rows of `table` in this organization that match `where`. */
@@ -100,12 +128,12 @@ export function forOrganization(orgId: string) {
       where?: SQL,
     ) {
       checkOrgId((set as { orgId?: unknown }).orgId);
-      return db.update(table).set(set).where(scoped(table, where));
+      return executor.update(table).set(set).where(scoped(table, where));
     },
 
     /** Deletes rows of `table` in this organization that match `where`. */
     delete<T extends OrgTable>(table: T, where?: SQL) {
-      return db.delete(table).where(scoped(table, where));
+      return executor.delete(table).where(scoped(table, where));
     },
   };
 }
