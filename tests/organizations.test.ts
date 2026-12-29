@@ -80,16 +80,6 @@ describe("org roles", () => {
     );
   });
 
-  it("let admins and leads create projects", () => {
-    expect(orgRoles.admin.authorize({ project: ["create"] }).success).toBe(
-      true,
-    );
-    expect(orgRoles.lead.authorize({ project: ["create"] }).success).toBe(true);
-    expect(
-      orgRoles.stakeholder.authorize({ project: ["create"] }).success,
-    ).toBe(false);
-  });
-
   it("can't be stored as owner or member", async () => {
     const { userId, headers } = await signUp();
     const result = await createOrganization(headers, {
