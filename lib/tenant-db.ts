@@ -1,4 +1,4 @@
-import { and, eq, type SQL } from "drizzle-orm";
+import { and, eq, sql, type SQL } from "drizzle-orm";
 import type {
   PgColumn,
   PgInsertValue,
@@ -134,6 +134,17 @@ function scopedQueries(orgId: string, executor: Executor) {
     /** Deletes rows of `table` in this organization that match `where`. */
     delete<T extends OrgTable>(table: T, where?: SQL) {
       return executor.delete(table).where(scoped(table, where));
+    },
+
+    /**
+     * Inside a transaction, waits for and holds a lock on this organization
+     * until the transaction ends, so checks like "keep at least one admin"
+     * can't race each other.
+     */
+    async lockOrganization() {
+      await executor.execute(
+        sql`select pg_advisory_xact_lock(hashtext(${orgId}))`,
+      );
     },
   };
 }

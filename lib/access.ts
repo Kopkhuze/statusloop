@@ -1,7 +1,9 @@
 import { and, eq, isNull } from "drizzle-orm";
+import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 
 import { member, project, projectMember } from "@/db/schema";
+import { auth } from "@/lib/auth";
 import type { OrgRole } from "@/lib/org-roles";
 import {
   can,
@@ -31,12 +33,37 @@ export type OrgAccess = {
  */
 export async function requireOrgAccess(returnTo: string): Promise<OrgAccess> {
   const { user, organizationId } = await requireActiveOrganization(returnTo);
+  const access = await loadOrgAccess(user, organizationId);
+  if (!access) {
+    redirect(continueUrl(returnTo));
+  }
+  return access;
+}
+
+/**
+ * Like requireOrgAccess(), but returns null instead of redirecting, for UI
+ * that also shows on pages outside an organization (such as the top bar).
+ */
+export async function getOrgAccess(): Promise<OrgAccess | null> {
+  const session = await auth.api.getSession({ headers: await headers() });
+  const organizationId = session?.session.activeOrganizationId;
+  if (!session || !organizationId) {
+    return null;
+  }
+  const { id, name, email } = session.user;
+  return loadOrgAccess({ id, name, email }, organizationId);
+}
+
+async function loadOrgAccess(
+  user: CurrentUser,
+  organizationId: string,
+): Promise<OrgAccess | null> {
   const db = forOrganization(organizationId);
   const [membership] = await db
     .select(member, eq(member.userId, user.id))
     .limit(1);
   if (!membership) {
-    redirect(continueUrl(returnTo));
+    return null;
   }
   return { user, organizationId, orgRole: membership.role as OrgRole, db };
 }
