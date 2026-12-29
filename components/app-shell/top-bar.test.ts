@@ -12,6 +12,10 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({}) }));
 vi.mock("./current-user-menu", () => ({
   CurrentUserMenu: () => createElement("div", { id: "current-user-menu" }),
 }));
+vi.mock("./current-org-switcher", () => ({
+  CurrentOrgSwitcher: () =>
+    createElement("div", { id: "current-org-switcher" }),
+}));
 
 const render = <P extends object>(
   component: (props: P) => React.ReactNode,
@@ -26,8 +30,10 @@ describe("top bar", () => {
     expect(render(TopBar)).toMatch(/<a[^>]*href="\/"[^>]*>Statusloop<\/a>/);
   });
 
-  it("keeps a slot for the organization switcher", () => {
-    expect(render(TopBar)).toContain('data-slot="org-switcher"');
+  it("shows the organization switcher", () => {
+    expect(render(TopBar)).toMatch(
+      /data-slot="org-switcher"[^>]*><div id="current-org-switcher"/,
+    );
   });
 
   it("shows the bell and the signed-in user's menu", () => {

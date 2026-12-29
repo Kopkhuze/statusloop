@@ -19,7 +19,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { maxSlugLength, slugify } from "@/lib/slug";
 
-export function CreateOrganizationForm({ next }: { next: string }) {
+export function CreateOrganizationForm({
+  next,
+  heading = "Create your organization",
+}: {
+  next: string;
+  heading?: string;
+}) {
   const [state, action, pending] = useActionState<
     CreateOrganizationState,
     FormData
@@ -32,7 +38,7 @@ export function CreateOrganizationForm({ next }: { next: string }) {
   return (
     <Card className="mx-auto w-full max-w-md">
       <CardHeader>
-        <CardTitle className="text-xl">Create your organization</CardTitle>
+        <CardTitle className="text-xl">{heading}</CardTitle>
         <CardDescription>
           Your organization holds your company&apos;s projects and people.
           You&apos;ll be its admin.

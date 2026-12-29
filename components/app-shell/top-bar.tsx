@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { CurrentOrgSwitcher } from "./current-org-switcher";
 import { CurrentUserMenu } from "./current-user-menu";
 import { NotificationBell } from "./notification-bell";
 
@@ -14,8 +15,11 @@ export function TopBar() {
         >
           Statusloop
         </Link>
-        {/* The organization switcher (#9) goes here. */}
-        <div data-slot="org-switcher" className="min-w-0 flex-1" />
+        <div data-slot="org-switcher" className="flex min-w-0 flex-1">
+          <Suspense>
+            <CurrentOrgSwitcher />
+          </Suspense>
+        </div>
         <NotificationBell />
         <Suspense fallback={<div className="size-11" />}>
           <CurrentUserMenu />
