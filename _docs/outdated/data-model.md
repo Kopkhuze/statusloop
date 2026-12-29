@@ -72,6 +72,8 @@ A pending invite to join an organization. Better Auth's `invitation` table, exte
 | status | enum | `pending`, `accepted`, `canceled`, `expired` |
 | expires_at | timestamp | |
 
+v1 sends no email: the app shows the inviter a link to copy and share, and the invitation must be accepted by an account with the invited email.
+
 If the invited email already belongs to a member of the org, the Lead adds them to the project directly (ProjectMember), without an Invitation.
 
 ### Project

@@ -23,7 +23,8 @@
   filter
 - Permission checks go through the authorization module (issue #14),
   not ad-hoc role checks in pages or routes
-- Stay inside v1 scope: no email notifications, integrations, AI
+- Stay inside v1 scope: no email of any kind (notifications,
+  verification, password reset or invitations), integrations, AI
   features or billing
 - Tests are named `*.test.ts`, next to the code they cover or in
   `tests/`
