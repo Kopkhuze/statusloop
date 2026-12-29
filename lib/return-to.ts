@@ -8,7 +8,13 @@ export function safeReturnTo(value: string | null | undefined): string {
   return value;
 }
 
-export function loginUrl(returnTo: string): string {
+// `page`, with a ?next= pointing back at `returnTo` (left out for home).
+export function withNext(page: string, returnTo: string): string {
   const path = safeReturnTo(returnTo);
-  return path === "/" ? "/login" : `/login?next=${encodeURIComponent(path)}`;
+  return path === "/" ? page : `${page}?next=${encodeURIComponent(path)}`;
 }
+
+export const loginUrl = (returnTo: string) => withNext("/login", returnTo);
+
+export const continueUrl = (returnTo: string) =>
+  withNext("/onboarding/continue", returnTo);

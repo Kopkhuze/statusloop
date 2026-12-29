@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { loginUrl, safeReturnTo } from "./return-to";
+import { continueUrl, loginUrl, safeReturnTo } from "./return-to";
 
 describe("safeReturnTo", () => {
   it("keeps same-site paths", () => {
@@ -30,5 +30,14 @@ describe("loginUrl", () => {
 
   it("leaves out the home page", () => {
     expect(loginUrl("/")).toBe("/login");
+  });
+});
+
+describe("continueUrl", () => {
+  it("carries the page to come back to", () => {
+    expect(continueUrl("/projects/1")).toBe(
+      "/onboarding/continue?next=%2Fprojects%2F1",
+    );
+    expect(continueUrl("/")).toBe("/onboarding/continue");
   });
 });

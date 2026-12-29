@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 
-import { requireUser } from "@/lib/session";
+import { requireActiveOrganization } from "@/lib/session";
 
 export default function Home() {
   return (
@@ -14,7 +14,7 @@ export default function Home() {
 }
 
 async function Welcome() {
-  const user = await requireUser("/");
+  const { user } = await requireActiveOrganization("/");
   return (
     <p className="text-muted-foreground">
       Welcome, {user.name}. Weekly project updates and stakeholder feedback, in
