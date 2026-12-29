@@ -1,3 +1,14 @@
+## Commands
+
+- `npm install` - install dependencies
+- `npm test` - the whole suite
+- `npx vitest run tests/smoke.test.ts` - one test file
+
+## Rules
+
+- Dependencies are added in `package.json`. Do not add one without
+  asking
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know
