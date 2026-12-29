@@ -80,9 +80,25 @@ v1 solves scattered feedback by giving people **one place to respond**, not by g
 | 13 | Update format | Fixed template (Done / Next / Risks) |
 | 14 | History | History + rating trend chart |
 | 15 | Weekly rhythm | Not enforced — post anytime |
+| 16 | Tech stack | Next.js full-stack (TypeScript) |
+| 17 | Auth | Better Auth (organization plugin for orgs, roles, invites) |
+| 18 | ORM | Drizzle |
+| 19 | Notification delivery | Polling (30–60s); upgrade to live push later if needed |
+| 20 | Hosting | Vercel (app) + Neon (Postgres) |
+
+## Tech stack
+
+- **Framework:** Next.js (App Router), TypeScript
+- **Database:** PostgreSQL on Neon — single shared database, `org_id` on every tenant-owned table, enforced via a shared query helper
+- **ORM:** Drizzle
+- **Auth:** Better Auth with the organization plugin (sign-up, login, orgs, roles, invites); users stored in our Postgres
+- **UI:** Tailwind CSS + shadcn/ui, Recharts for the rating trend chart
+- **Notifications:** stored in the database; the client polls for the unread count
+- **Transactional email:** Resend or Postmark, for invites, password resets and verification only (email notifications remain out of scope)
+- **Hosting:** Vercel
 
 ## Next steps
 
-- Choose tech stack
-- Define data model (Org, User, Role, Project, Update, Response, Notification)
+- ~~Choose tech stack~~ — done (see Tech stack)
+- ~~Define data model~~ — drafted in [data-model.md](data-model.md); open questions to resolve
 - Sketch main screens
