@@ -1,6 +1,9 @@
+import Link from "next/link";
 import { Suspense } from "react";
 
-import { requireActiveOrganization } from "@/lib/session";
+import { buttonVariants } from "@/components/ui/button";
+import { canInOrg, requireOrgAccess } from "@/lib/access";
+import { cn } from "@/lib/utils";
 
 export default function Home() {
   return (
@@ -14,11 +17,21 @@ export default function Home() {
 }
 
 async function Welcome() {
-  const { user } = await requireActiveOrganization("/");
+  const access = await requireOrgAccess("/");
   return (
-    <p className="text-muted-foreground">
-      Welcome, {user.name}. Weekly project updates and stakeholder feedback, in
-      one place.
-    </p>
+    <div className="space-y-4">
+      <p className="text-muted-foreground">
+        Welcome, {access.user.name}. Weekly project updates and stakeholder
+        feedback, in one place.
+      </p>
+      {canInOrg(access, "project:create") && (
+        <Link
+          href="/projects/new"
+          className={cn(buttonVariants(), "h-11 px-4")}
+        >
+          New project
+        </Link>
+      )}
+    </div>
   );
 }
