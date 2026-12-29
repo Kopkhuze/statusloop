@@ -1,13 +1,22 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { NotificationBell } from "./notification-bell";
 import { TopBar } from "./top-bar";
 import { UserMenu } from "./user-menu";
 
-const render = (component: () => React.ReactNode) =>
-  renderToStaticMarkup(createElement(component));
+vi.mock("next/navigation", () => ({ useRouter: () => ({}) }));
+
+// The real menu reads the session; render a stand-in instead.
+vi.mock("./current-user-menu", () => ({
+  CurrentUserMenu: () => createElement("div", { id: "current-user-menu" }),
+}));
+
+const render = <P extends object>(
+  component: (props: P) => React.ReactNode,
+  props = {} as P,
+) => renderToStaticMarkup(createElement(component, props));
 
 // size-11 is 2.75rem, i.e. 44px.
 const tapTarget = /class="[^"]*\bsize-11\b/;
@@ -21,10 +30,10 @@ describe("top bar", () => {
     expect(render(TopBar)).toContain('data-slot="org-switcher"');
   });
 
-  it("shows the bell and user menu", () => {
+  it("shows the bell and the signed-in user's menu", () => {
     const html = render(TopBar);
     expect(html).toContain(render(NotificationBell));
-    expect(html).toContain('aria-label="User menu"');
+    expect(html).toContain('id="current-user-menu"');
   });
 });
 
@@ -34,7 +43,9 @@ describe("top bar buttons", () => {
     expect(render(NotificationBell)).toContain('aria-label="Notifications"');
   });
 
-  it("give the user menu a 44px tap target", () => {
-    expect(render(UserMenu)).toMatch(tapTarget);
+  it("give the user menu a 44px tap target and the user's name", () => {
+    const html = render(UserMenu, { name: "Ada Lovelace" });
+    expect(html).toMatch(tapTarget);
+    expect(html).toContain('aria-label="User menu for Ada Lovelace"');
   });
 });

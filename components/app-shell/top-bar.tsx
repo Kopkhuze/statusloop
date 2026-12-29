@@ -1,7 +1,8 @@
 import Link from "next/link";
+import { Suspense } from "react";
 
+import { CurrentUserMenu } from "./current-user-menu";
 import { NotificationBell } from "./notification-bell";
-import { UserMenu } from "./user-menu";
 
 export function TopBar() {
   return (
@@ -16,7 +17,9 @@ export function TopBar() {
         {/* The organization switcher (#9) goes here. */}
         <div data-slot="org-switcher" className="min-w-0 flex-1" />
         <NotificationBell />
-        <UserMenu />
+        <Suspense fallback={<div className="size-11" />}>
+          <CurrentUserMenu />
+        </Suspense>
       </div>
     </header>
   );
