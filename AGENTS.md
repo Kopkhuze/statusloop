@@ -3,11 +3,31 @@
 - `npm install` - install dependencies
 - `npm test` - the whole suite
 - `npx vitest run tests/smoke.test.ts` - one test file
+- `npm run lint`, `npm run typecheck`, `npm run format:check` - run
+  these and `npm test` before finishing; CI runs the same checks
+
+## Context
+
+- `_docs/plan.md` - v1 scope and tech stack
+- `_docs/data-model.md` - tables, permissions and rules
+- `_docs/tasks.md` - the backlog; each task is a GitHub issue with the
+  same number
 
 ## Rules
 
-- Dependencies are added in `package.json`. Do not add one without
+- Dependencies are added in `package.json`. Packages named in the
+  issue you are working on are approved; do not add any other without
   asking
+- All company data is read and written through the tenant-scoping
+  helper (issue #8), never with raw queries that skip the `org_id`
+  filter
+- Permission checks go through the authorization module (issue #14),
+  not ad-hoc role checks in pages or routes
+- Stay inside v1 scope: no email notifications, integrations, AI
+  features or billing
+- Tests are named `*.test.ts`, next to the code they cover or in
+  `tests/`
+- One branch per issue; the PR description includes `Closes #N`
 
 <!-- BEGIN:nextjs-agent-rules -->
 
