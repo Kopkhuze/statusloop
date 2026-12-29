@@ -1,6 +1,6 @@
 # Statusloop — v1 Scope
 
-_Last updated: 2026-12-28_
+_Last updated: 2026-12-29_
 
 ## Product definition
 
@@ -51,6 +51,7 @@ Feedback on projects comes in scattered across different channels, making it har
 
 - Email, Slack, Teams, or other channel integrations
 - Email notifications
+- Any other email from the app: no email verification, password reset or invitation emails. Invitations use an invite link that the admin copies and shares
 - AI features (feedback summaries, drafting updates)
 - Payments and pricing plans
 - Custom update templates
@@ -85,6 +86,7 @@ v1 solves scattered feedback by giving people **one place to respond**, not by g
 | 18 | ORM | Drizzle |
 | 19 | Notification delivery | Polling (30–60s); upgrade to live push later if needed |
 | 20 | Hosting | Vercel (app) + Neon (Postgres) |
+| 21 | Email | None in v1, for simplicity: no verification or password reset, and invitations are shared as a copyable link |
 
 ## Tech stack
 
@@ -94,7 +96,7 @@ v1 solves scattered feedback by giving people **one place to respond**, not by g
 - **Auth:** Better Auth with the organization plugin (sign-up, login, orgs, roles, invites); users stored in our Postgres
 - **UI:** Tailwind CSS + shadcn/ui, Recharts for the rating trend chart
 - **Notifications:** stored in the database; the client polls for the unread count
-- **Transactional email:** Resend or Postmark, for invites, password resets and verification only (email notifications remain out of scope)
+- **Email:** none in v1. Invitations are shared as a copyable link
 - **Hosting:** Vercel
 
 ## Next steps

@@ -2,9 +2,9 @@
 
 _Last updated: 2026-12-29_
 
-Every task can be done in one session. Each one says what it assumes already exists, so you can pick it up without reading the others. Background: [plan.md](plan.md) (scope and stack) and [data-model.md](data-model.md) (tables, permissions, rules).
+Every task can be done in one session. Each one says what it assumes already exists, so you can pick it up without reading the others. The GitHub issues are the current version of each task; this file may lag behind them. Background: [plan.md](plan.md) (scope and stack) and [data-model.md](data-model.md) (tables, permissions, rules).
 
-**Stack:** Next.js (App Router, TypeScript), PostgreSQL on Neon, Drizzle ORM, Better Auth with the organization plugin, Tailwind CSS + shadcn/ui, Recharts, Resend for transactional email, hosted on Vercel.
+**Stack:** Next.js (App Router, TypeScript), PostgreSQL on Neon, Drizzle ORM, Better Auth with the organization plugin, Tailwind CSS + shadcn/ui, Recharts, hosted on Vercel. No email in v1.
 
 ---
 
@@ -28,7 +28,7 @@ Description: Set up Tailwind CSS and shadcn/ui in the Next.js app. Build a layou
 Goal: People can create an account, log in and log out.
 Description: Set up Better Auth with its Drizzle adapter and email/password sign-in, and generate its tables (`user`, `session`, `account`, `verification`) as a migration. Build sign-up, login and logout pages. Redirect logged-out visitors from app pages to the login page. Add a test showing that a protected page redirects when there's no session.
 
-## 6. Send transactional email
+## 6. ~~Send transactional email~~ (dropped: no email in v1)
 Goal: The app can send verification and password-reset emails.
 Description: Add an email-sending module using Resend (with an `EMAIL_API_KEY` environment variable). In development it prints messages to the console instead of sending them. Connect it to Better Auth's email-verification and password-reset hooks, and build the "forgot password" and "reset password" pages. This email is only for account actions; the product has no email notifications in v1.
 
@@ -50,7 +50,7 @@ Description: Build an organization settings page, visible only to users with the
 
 ## 11. Add organization invitations
 Goal: An Org Admin can invite someone by email to join the organization with a chosen role.
-Description: Use Better Auth's invitation flow: an Admin enters an email and a role, and the invitee receives a link by email. The link works whether the invitee is new (they sign up, then join) or already has an account in another organization. Show pending invitations on the members page so they can be canceled, and handle expired invitations.
+Description: Use Better Auth's invitation flow: an Admin enters an email and a role, and the app shows a link for the Admin to copy and send (no email in v1). The link works whether the invitee is new (they sign up, then join) or already has an account in another organization. Show pending invitations on the members page so they can be canceled, and handle expired invitations.
 
 ## 12. Create projects
 Goal: Admins and Leads can create a project.
@@ -126,7 +126,7 @@ Description: Write a seed script that creates two organizations, users in all th
 
 ## 30. Deploy to Vercel and Neon
 Goal: The app runs in production with migrations applied automatically.
-Description: Create a Neon database and a Vercel project, and set the environment variables (database URL, Better Auth secret and URL, email API key). Apply database migrations during deployment, and make preview deployments use a separate Neon branch database. Document the deployment steps and environment variables in the README.
+Description: Create a Neon database and a Vercel project, and set the environment variables (database URL, Better Auth secret and URL). Apply database migrations during deployment, and make preview deployments use a separate Neon branch database. Document the deployment steps and environment variables in the README.
 
 ## 31. Check the app on mobile
 Goal: Every main screen works well on a phone.

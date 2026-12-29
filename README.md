@@ -27,19 +27,18 @@ Feedback on projects usually ends up spread across email, Slack threads and meet
 - Update history and a rating trend chart
 - Responsive web app for desktop and mobile browsers
 
-Not in v1: email, Slack or Teams integrations, email notifications, AI features, billing, custom templates, reminders and native mobile apps. See the [plan](_docs/outdated/plan.md) for the reasons.
+Not in v1: any email from the app (including notifications, verification and password reset), Slack or Teams integrations, AI features, billing, custom templates, reminders and native mobile apps. See the [plan](_docs/outdated/plan.md) for the reasons.
 
 ## Tech stack
 
-| Area                | Choice                                               |
-| ------------------- | ---------------------------------------------------- |
-| Framework           | Next.js (App Router), TypeScript                     |
-| Database            | PostgreSQL on Neon                                   |
-| ORM                 | Drizzle                                              |
-| Auth                | Better Auth (organization plugin)                    |
-| UI                  | Tailwind CSS, shadcn/ui, Recharts                    |
-| Transactional email | Resend or Postmark (invites and account emails only) |
-| Hosting             | Vercel                                               |
+| Area      | Choice                            |
+| --------- | --------------------------------- |
+| Framework | Next.js (App Router), TypeScript  |
+| Database  | PostgreSQL on Neon                |
+| ORM       | Drizzle                           |
+| Auth      | Better Auth (organization plugin) |
+| UI        | Tailwind CSS, shadcn/ui, Recharts |
+| Hosting   | Vercel                            |
 
 ## Documentation
 
