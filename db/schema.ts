@@ -1,6 +1,17 @@
 // Database tables, defined with Drizzle. Run `npm run db:generate` after
 // changing this file to create a migration.
-import { boolean, index, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import {
+  boolean,
+  check,
+  index,
+  pgTable,
+  text,
+  timestamp,
+  unique,
+} from "drizzle-orm/pg-core";
+
+import { orgRoleNames } from "../lib/org-roles";
 
 // Better Auth's tables (https://www.better-auth.com/docs/concepts/database).
 // Property names are the field names Better Auth uses; columns are snake_case.
@@ -33,6 +44,7 @@ export const session = pgTable(
     updatedAt: updatedAt(),
     ipAddress: text("ip_address"),
     userAgent: text("user_agent"),
+    activeOrganizationId: text("active_organization_id"),
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
@@ -77,4 +89,67 @@ export const verification = pgTable(
     updatedAt: updatedAt(),
   },
   (table) => [index("verification_identifier_idx").on(table.identifier)],
+);
+
+// Better Auth's organization plugin. An organization is a customer company.
+
+// Only the app's own roles can be stored, never Better Auth's owner/member.
+const roleIsValid = (column: string) =>
+  sql.raw(
+    `${column} in (${orgRoleNames.map((role) => `'${role}'`).join(", ")})`,
+  );
+
+export const organization = pgTable("organization", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  slug: text("slug").notNull().unique(),
+  logo: text("logo"),
+  metadata: text("metadata"),
+  createdAt: createdAt(),
+});
+
+export const member = pgTable(
+  "member",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("org_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    role: text("role").notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    unique("member_org_id_user_id_unique").on(
+      table.organizationId,
+      table.userId,
+    ),
+    index("member_user_id_idx").on(table.userId),
+    check("member_role_check", roleIsValid('"role"')),
+  ],
+);
+
+export const invitation = pgTable(
+  "invitation",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("org_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    email: text("email").notNull(),
+    role: text("role"),
+    status: text("status").notNull().default("pending"),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: createdAt(),
+    inviterId: text("inviter_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+  },
+  (table) => [
+    index("invitation_org_id_idx").on(table.organizationId),
+    index("invitation_email_idx").on(table.email),
+    check("invitation_role_check", roleIsValid('"role"')),
+  ],
 );
