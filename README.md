@@ -105,3 +105,29 @@ Tests live next to the code they cover, or in `tests/`, and are named `*.test.ts
 ### Continuous integration
 
 Every push and pull request runs `lint`, `typecheck`, `format:check` and `test` on Node 24 with GitHub Actions (`.github/workflows/ci.yml`). A PostgreSQL service is started for the run, and migrations are applied before the tests. The run fails if any of them fails, and the failed step shows which check it was.
+
+## Company data
+
+All companies share one database. Every company-owned table has an `org_id` column (the `orgId` property in `db/schema.ts`), and **all company data is read and written through the tenant-scoping helper in `lib/tenant-db.ts`**, never with queries that skip the `org_id` filter.
+
+In request code, `tenantDb()` uses the signed-in user's active organization:
+
+```ts
+import { eq } from "drizzle-orm";
+
+import { project } from "@/db/schema";
+import { tenantDb } from "@/lib/tenant-db";
+
+const scoped = await tenantDb();
+const projects = await scoped.select(project); // this organization's only
+await scoped.insert(project, { name: "Website", createdBy: userId }); // org_id is set for you
+await scoped.update(project, { name: "Site" }, eq(project.id, projectId));
+await scoped.delete(project, eq(project.id, projectId));
+```
+
+- Every select, update and delete gets `org_id = <active organization>` added; inserts get `org_id` filled in.
+- Writing a row with another organization's `org_id` throws a `TenantScopeError`.
+- With no session, no active organization, or when the user is no longer a member of it, `tenantDb()` throws a `TenantScopeError` rather than returning unscoped data.
+- Outside a request (seed scripts, background code), use `forOrganization(orgId)` with an explicit organization ID.
+
+Better Auth's own organization tables (`member`, `invitation`) are read and written through Better Auth's API, which scopes them itself. Any direct query on them goes through this helper too.
