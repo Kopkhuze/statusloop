@@ -100,5 +100,5 @@ v1 solves scattered feedback by giving people **one place to respond**, not by g
 ## Next steps
 
 - ~~Choose tech stack~~ — done (see Tech stack)
-- ~~Define data model~~ — drafted in [data-model.md](data-model.md); open questions to resolve
+- ~~Define data model~~ — done, see [data-model.md](data-model.md)
 - Sketch main screens
