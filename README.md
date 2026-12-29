@@ -76,3 +76,7 @@ Then open [http://localhost:3000](http://localhost:3000). The page reloads as yo
 | `npm run format:check` | Reports files that aren't formatted, without changing them |
 
 Tests live next to the code they cover, or in `tests/`, and are named `*.test.ts`.
+
+### Continuous integration
+
+Every push and pull request runs `lint`, `typecheck`, `format:check` and `test` on Node 24 with GitHub Actions (`.github/workflows/ci.yml`). The run fails if any of them fails, and the failed step shows which check it was.
