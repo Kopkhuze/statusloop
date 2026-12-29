@@ -53,7 +53,7 @@ afterAll(async () => {
     .where(eq(user.name, "Org Tester"));
   for (const { id } of createdIds) {
     const owned = await db
-      .select({ organizationId: member.organizationId })
+      .select({ organizationId: member.orgId })
       .from(member)
       .where(eq(member.userId, id));
     for (const { organizationId } of owned) {
@@ -105,7 +105,7 @@ describe("org roles", () => {
           .where(
             and(
               eq(member.userId, userId),
-              eq(member.organizationId, result.organizationId),
+              eq(member.orgId, result.organizationId),
             ),
           ),
       ).rejects.toThrow();
@@ -133,7 +133,7 @@ describe("creating an organization", () => {
     const memberships = await db
       .select({ role: member.role })
       .from(member)
-      .where(eq(member.organizationId, result.organizationId));
+      .where(eq(member.orgId, result.organizationId));
     expect(memberships).toEqual([{ role: "admin" }]);
     expect(
       (await db.select().from(member).where(eq(member.userId, userId))).length,

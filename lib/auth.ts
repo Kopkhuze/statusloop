@@ -38,7 +38,17 @@ export const auth = betterAuth({
     },
   },
   plugins: [
-    organization({ ac, roles: orgRoles, creatorRole: "admin" }),
+    organization({
+      ac,
+      roles: orgRoles,
+      creatorRole: "admin",
+      // Company-owned rows use the same orgId field as the app's own tables,
+      // so the tenant-scoping helper works on them too.
+      schema: {
+        member: { fields: { organizationId: "orgId" } },
+        invitation: { fields: { organizationId: "orgId" } },
+      },
+    }),
     // Lets server actions set the session cookie; keep it last.
     nextCookies(),
   ],
@@ -47,7 +57,7 @@ export const auth = betterAuth({
 // Lists a user's own memberships, so it isn't scoped to one organization.
 async function firstOrganizationId(userId: string): Promise<string | null> {
   const [first] = await db
-    .select({ organizationId: schema.member.organizationId })
+    .select({ organizationId: schema.member.orgId })
     .from(schema.member)
     .where(eq(schema.member.userId, userId))
     .orderBy(asc(schema.member.createdAt))

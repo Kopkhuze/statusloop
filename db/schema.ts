@@ -112,7 +112,7 @@ export const member = pgTable(
   "member",
   {
     id: text("id").primaryKey(),
-    organizationId: text("org_id")
+    orgId: text("org_id")
       .notNull()
       .references(() => organization.id, { onDelete: "cascade" }),
     userId: text("user_id")
@@ -122,10 +122,7 @@ export const member = pgTable(
     createdAt: createdAt(),
   },
   (table) => [
-    unique("member_org_id_user_id_unique").on(
-      table.organizationId,
-      table.userId,
-    ),
+    unique("member_org_id_user_id_unique").on(table.orgId, table.userId),
     index("member_user_id_idx").on(table.userId),
     check("member_role_check", roleIsValid('"role"')),
   ],
@@ -135,7 +132,7 @@ export const invitation = pgTable(
   "invitation",
   {
     id: text("id").primaryKey(),
-    organizationId: text("org_id")
+    orgId: text("org_id")
       .notNull()
       .references(() => organization.id, { onDelete: "cascade" }),
     email: text("email").notNull(),
@@ -148,7 +145,7 @@ export const invitation = pgTable(
       .references(() => user.id, { onDelete: "cascade" }),
   },
   (table) => [
-    index("invitation_org_id_idx").on(table.organizationId),
+    index("invitation_org_id_idx").on(table.orgId),
     index("invitation_email_idx").on(table.email),
     check("invitation_role_check", roleIsValid('"role"')),
   ],
