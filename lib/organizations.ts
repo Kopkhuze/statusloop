@@ -1,6 +1,7 @@
 import { APIError } from "better-auth/api";
 
 import { auth } from "@/lib/auth";
+import { listMemberships } from "@/lib/memberships";
 import { maxSlugLength, slugPattern } from "@/lib/slug";
 
 export type CreateOrganizationResult =
@@ -61,6 +62,41 @@ export async function createOrganization(
         field: "slug",
         error: "That URL is already taken. Try another.",
       };
+    }
+    throw error;
+  }
+}
+
+// Makes another of the signed-in user's organizations active.
+export async function switchOrganization(
+  requestHeaders: Headers,
+  organizationId: string,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const notAMember = {
+    ok: false,
+    error: "You're not a member of that organization.",
+  } as const;
+
+  // Better Auth also refuses, but clears the active organization when it
+  // does; checking first leaves the session as it was.
+  const session = await auth.api.getSession({ headers: requestHeaders });
+  if (!session) {
+    return { ok: false, error: "You're not signed in." };
+  }
+  const memberships = await listMemberships(session.user.id);
+  if (!memberships.some((m) => m.organizationId === organizationId)) {
+    return notAMember;
+  }
+
+  try {
+    await auth.api.setActiveOrganization({
+      body: { organizationId },
+      headers: requestHeaders,
+    });
+    return { ok: true };
+  } catch (error) {
+    if (error instanceof APIError) {
+      return notAMember;
     }
     throw error;
   }

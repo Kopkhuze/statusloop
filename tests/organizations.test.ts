@@ -7,7 +7,8 @@ import { client, db } from "@/db";
 import { member, organization, user } from "@/db/schema";
 import { auth } from "@/lib/auth";
 import { orgRoleNames, orgRoles } from "@/lib/org-roles";
-import { createOrganization } from "@/lib/organizations";
+import { listMemberships } from "@/lib/memberships";
+import { createOrganization, switchOrganization } from "@/lib/organizations";
 
 // Better Auth's nextCookies plugin writes cookies through next/headers, which
 // only works inside a request.
@@ -193,5 +194,65 @@ describe("logging in", () => {
       headers: await logIn(emails[emails.length - 1]),
     });
     expect(session?.session.activeOrganizationId).toBeNull();
+  });
+});
+
+describe("switching organizations", () => {
+  async function createOrThrow(headers: Headers, name: string) {
+    const result = await createOrganization(headers, {
+      name,
+      slug: `${name.toLowerCase()}-${unique()}`,
+    });
+    if (!result.ok) throw new Error(result.error);
+    return result.organizationId;
+  }
+
+  it("lists each of the user's organizations with their role", async () => {
+    const { userId, headers } = await signUp();
+    const beta = await createOrThrow(headers, "Beta");
+    const alpha = await createOrThrow(headers, "Alpha");
+
+    expect(await listMemberships(userId)).toEqual([
+      expect.objectContaining({
+        organizationId: alpha,
+        name: "Alpha",
+        role: "admin",
+      }),
+      expect.objectContaining({
+        organizationId: beta,
+        name: "Beta",
+        role: "admin",
+      }),
+    ]);
+  });
+
+  it("makes another of the user's organizations active", async () => {
+    const { headers } = await signUp();
+    const first = await createOrThrow(headers, "First");
+    const second = await createOrThrow(headers, "Second");
+    expect(
+      (await auth.api.getSession({ headers }))?.session.activeOrganizationId,
+    ).toBe(second);
+
+    expect(await switchOrganization(headers, first)).toEqual({ ok: true });
+    expect(
+      (await auth.api.getSession({ headers }))?.session.activeOrganizationId,
+    ).toBe(first);
+  });
+
+  it("refuses an organization the user isn't a member of", async () => {
+    const outsider = await signUp();
+    const theirs = await createOrThrow(outsider.headers, "Theirs");
+
+    const { headers } = await signUp();
+    const mine = await createOrThrow(headers, "Mine");
+
+    expect(await switchOrganization(headers, theirs)).toEqual({
+      ok: false,
+      error: "You're not a member of that organization.",
+    });
+    expect(
+      (await auth.api.getSession({ headers }))?.session.activeOrganizationId,
+    ).toBe(mine);
   });
 });
