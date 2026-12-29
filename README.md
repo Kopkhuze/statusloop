@@ -66,7 +66,7 @@ docker compose up -d
 npm run db:migrate
 ```
 
-`.env` holds `DATABASE_URL`, which points at the database from `docker-compose.yml`. It is gitignored; keep real connection strings out of the code. The database tests need it running, so start the database before `npm test`.
+`.env` holds `DATABASE_URL`, which points at the database from `docker-compose.yml`, and the Better Auth settings: set `BETTER_AUTH_SECRET` to a random value (for example from `openssl rand -base64 32`) and keep `BETTER_AUTH_URL` as the address you open the app at. `.env` is gitignored; keep real connection strings and secrets out of the code. The database tests need the database running, so start the database before `npm test`.
 
 ### Change the database schema
 

@@ -32,6 +32,9 @@ jobs:
           --health-retries 10
     env:
       DATABASE_URL: postgres://statusloop:statusloop@localhost:5432/statusloop
+      # Test-only values; production secrets are set in Vercel (#30).
+      BETTER_AUTH_SECRET: ci-only-secret-not-used-anywhere-else-0123456789
+      BETTER_AUTH_URL: http://localhost:3000
     steps:
       - name: Check out
         uses: actions/checkout@v5
