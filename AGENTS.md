@@ -8,9 +8,9 @@
 
 ## Context
 
-- `_docs/plan.md` - v1 scope and tech stack
-- `_docs/data-model.md` - tables, permissions and rules
-- `_docs/tasks.md` - the backlog; each task is a GitHub issue with the
+- `_docs/outdated/plan.md` - v1 scope and tech stack
+- `_docs/outdated/data-model.md` - tables, permissions and rules
+- `_docs/outdated/tasks.md` - the backlog; each task is a GitHub issue with the
   same number
 
 ## Rules

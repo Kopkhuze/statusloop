@@ -27,7 +27,7 @@ Feedback on projects usually ends up spread across email, Slack threads and meet
 - Update history and a rating trend chart
 - Responsive web app for desktop and mobile browsers
 
-Not in v1: email, Slack or Teams integrations, email notifications, AI features, billing, custom templates, reminders and native mobile apps. See the [plan](_docs/plan.md) for the reasons.
+Not in v1: email, Slack or Teams integrations, email notifications, AI features, billing, custom templates, reminders and native mobile apps. See the [plan](_docs/outdated/plan.md) for the reasons.
 
 ## Tech stack
 
@@ -43,9 +43,9 @@ Not in v1: email, Slack or Teams integrations, email notifications, AI features,
 
 ## Documentation
 
-- [Plan](_docs/plan.md): product definition, v1 scope, decision log and tech stack
-- [Data model](_docs/data-model.md): entities, relationships, permissions and rules
-- [Backlog](_docs/tasks.md): the v1 build broken into small tasks
+- [Plan](_docs/outdated/plan.md): product definition, v1 scope, decision log and tech stack
+- [Data model](_docs/outdated/data-model.md): entities, relationships, permissions and rules
+- [Backlog](_docs/outdated/tasks.md): the v1 build broken into small tasks
 
 ## Getting started
 
