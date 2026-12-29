@@ -4,8 +4,10 @@ import { sql } from "drizzle-orm";
 import {
   boolean,
   check,
+  foreignKey,
   index,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   unique,
@@ -148,5 +150,65 @@ export const invitation = pgTable(
     index("invitation_org_id_idx").on(table.orgId),
     index("invitation_email_idx").on(table.email),
     check("invitation_role_check", roleIsValid('"role"')),
+  ],
+);
+
+// Projects. Company-owned, so read and written through lib/tenant-db.ts.
+
+export const project = pgTable(
+  "project",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    orgId: text("org_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    description: text("description"),
+    createdBy: text("created_by")
+      .notNull()
+      .references(() => user.id),
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    index("project_org_id_idx").on(table.orgId),
+    // Lets project_member check that its org_id matches the project's.
+    unique("project_id_org_id_unique").on(table.id, table.orgId),
+  ],
+);
+
+export const projectMember = pgTable(
+  "project_member",
+  {
+    projectId: text("project_id")
+      .notNull()
+      .references(() => project.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    orgId: text("org_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    projectRole: text("project_role").notNull(),
+    addedAt: timestamp("added_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    // Set when someone is removed; their past responses are kept.
+    removedAt: timestamp("removed_at", { withTimezone: true }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.projectId, table.userId] }),
+    foreignKey({
+      name: "project_member_project_org_fk",
+      columns: [table.projectId, table.orgId],
+      foreignColumns: [project.id, project.orgId],
+    }).onDelete("cascade"),
+    index("project_member_org_id_user_id_idx").on(table.orgId, table.userId),
+    check(
+      "project_member_project_role_check",
+      sql`${sql.identifier("project_role")} in ('lead', 'stakeholder')`,
+    ),
   ],
 );
