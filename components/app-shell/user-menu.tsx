@@ -16,7 +16,13 @@ import {
 import { authClient } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
 
-export function UserMenu({ name }: { name: string }) {
+export function UserMenu({
+  name,
+  canManageMembers = false,
+}: {
+  name: string;
+  canManageMembers?: boolean;
+}) {
   const router = useRouter();
 
   async function logOut() {
@@ -43,7 +49,17 @@ export function UserMenu({ name }: { name: string }) {
           </DropdownMenuLabel>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
-        <DropdownMenuItem onClick={logOut}>Log out</DropdownMenuItem>
+        {canManageMembers && (
+          <DropdownMenuItem
+            className="min-h-11"
+            onClick={() => router.push("/settings/members")}
+          >
+            Members
+          </DropdownMenuItem>
+        )}
+        <DropdownMenuItem className="min-h-11" onClick={logOut}>
+          Log out
+        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );
