@@ -2,6 +2,8 @@ import { Suspense } from "react";
 
 import { AddPeople } from "@/components/project-members/add-people";
 import { InviteToProject } from "@/components/project-members/invite-to-project";
+import { RemoveMemberButton } from "@/components/project-members/remove-member-button";
+import { ArchiveButton } from "@/components/projects/archive-button";
 import { RoleBadge } from "@/components/projects/role-badge";
 import { requireProjectPermission } from "@/lib/access";
 import { can } from "@/lib/permissions";
@@ -34,7 +36,12 @@ async function Project({
     `/projects/${id}`,
   );
   const { project } = access;
+  const archived = project.archivedAt !== null;
   const canManageMembers = can(access.facts, "project:manage-members");
+  const canArchive = can(
+    access.facts,
+    archived ? "project:unarchive" : "project:archive",
+  );
   const [members, candidates, invitations] = await Promise.all([
     listProjectMembers(access, project.id),
     canManageMembers ? listAddableMembers(access) : [],
@@ -47,6 +54,11 @@ async function Project({
         <h1 className="font-heading text-2xl font-semibold break-words">
           {project.name}
         </h1>
+        {archived && (
+          <p className="inline-flex rounded-full bg-muted px-2.5 py-0.5 text-sm font-medium">
+            Archived · read-only
+          </p>
+        )}
         {project.description && (
           <p className="whitespace-pre-line break-words text-muted-foreground">
             {project.description}
@@ -71,10 +83,17 @@ async function Project({
           {members.map((member) => (
             <li
               key={member.userId}
-              className="flex min-h-11 items-center justify-between gap-3 px-4 py-2"
+              className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-2"
             >
-              <span className="min-w-0 break-words">{member.name}</span>
+              <span className="min-w-0 flex-1 break-words">{member.name}</span>
               <RoleBadge role={member.projectRole} />
+              {canManageMembers && (
+                <RemoveMemberButton
+                  projectId={project.id}
+                  userId={member.userId}
+                  name={member.name}
+                />
+              )}
             </li>
           ))}
         </ul>
@@ -106,6 +125,11 @@ async function Project({
               expired: invite.expired,
             }))}
           />
+        </section>
+      )}
+      {canArchive && (
+        <section aria-label="Archive" className="border-t pt-6">
+          <ArchiveButton projectId={project.id} archived={archived} />
         </section>
       )}
     </div>

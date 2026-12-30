@@ -7,7 +7,8 @@ import {
   cancelProjectInvitation,
   inviteToProject,
 } from "@/lib/project-invitations";
-import { addProjectMember } from "@/lib/project-members";
+import { addProjectMember, removeProjectMember } from "@/lib/project-members";
+import { archiveProject, unarchiveProject } from "@/lib/projects";
 
 export async function addProjectMemberAction(
   projectId: string,
@@ -74,5 +75,44 @@ export async function cancelProjectInvitationAction(
     return { error: result.error };
   }
   revalidatePath(path);
+  return {};
+}
+
+export async function removeProjectMemberAction(
+  projectId: string,
+  userId: string,
+): Promise<{ error?: string }> {
+  const path = `/projects/${projectId}`;
+  const access = await requireProjectPermission(
+    projectId,
+    "project:manage-members",
+    path,
+  );
+  const result = await removeProjectMember(access, userId);
+  if (!result.ok) {
+    return { error: result.error };
+  }
+  revalidatePath("/", "layout");
+  return {};
+}
+
+export async function setProjectArchivedAction(
+  projectId: string,
+  archived: boolean,
+): Promise<{ error?: string }> {
+  const path = `/projects/${projectId}`;
+  const access = await requireProjectPermission(
+    projectId,
+    "project:view",
+    path,
+  );
+  // Both refuse people who may not archive or unarchive the project.
+  const result = archived
+    ? await archiveProject(access)
+    : await unarchiveProject(access);
+  if (!result.ok) {
+    return { error: result.error };
+  }
+  revalidatePath("/", "layout");
   return {};
 }

@@ -8,17 +8,22 @@ import { listProjects } from "@/lib/projects";
 import { cn } from "@/lib/utils";
 
 // The home page: the active organization's projects the user can see.
-export default function ProjectsPage() {
+export default function ProjectsPage({ searchParams }: PageProps<"/">) {
   return (
     <Suspense>
-      <Projects />
+      <Projects searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function Projects() {
-  const access = await requireOrgAccess("/");
-  const projects = await listProjects(access);
+async function Projects({
+  searchParams,
+}: Pick<PageProps<"/">, "searchParams">) {
+  const showArchived = (await searchParams).archived === "1";
+  const access = await requireOrgAccess(showArchived ? "/?archived=1" : "/");
+  const projects = await listProjects(access, {
+    includeArchived: showArchived,
+  });
   const canCreate = canInOrg(access, "project:create");
 
   return (
@@ -59,12 +64,26 @@ async function Projects() {
                     </span>
                   )}
                 </span>
-                <RoleBadge role={project.role} className="mt-0.5" />
+                <span className="mt-0.5 flex shrink-0 flex-col items-end gap-1">
+                  <RoleBadge role={project.role} />
+                  {project.archived && (
+                    <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium">
+                      Archived
+                    </span>
+                  )}
+                </span>
               </Link>
             </li>
           ))}
         </ul>
       )}
+
+      <Link
+        href={showArchived ? "/" : "/?archived=1"}
+        className="inline-flex min-h-11 items-center text-sm font-medium underline underline-offset-4"
+      >
+        {showArchived ? "Hide archived projects" : "Show archived projects"}
+      </Link>
     </div>
   );
 }
