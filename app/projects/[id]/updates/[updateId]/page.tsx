@@ -3,12 +3,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
+import { ResponseList } from "@/components/responses/response-list";
 import { ResponsePanel } from "@/components/responses/response-panel";
 import { UpdateCard } from "@/components/updates/update-card";
 import { buttonVariants } from "@/components/ui/button";
 import { requireProjectPermission } from "@/lib/access";
 import { can } from "@/lib/permissions";
-import { getMyResponse } from "@/lib/responses";
+import { getMyResponse, listResponses } from "@/lib/responses";
 import { getPublished, listRevisions } from "@/lib/updates";
 import { cn } from "@/lib/utils";
 
@@ -36,9 +37,10 @@ async function Update({ params }: Pick<Props, "params">) {
     notFound();
   }
   const canRespond = can(access.facts, "response:submit");
-  const [revisions, myResponse] = await Promise.all([
+  const [revisions, myResponse, responses] = await Promise.all([
     listRevisions(access, updateId),
     canRespond ? getMyResponse(access, updateId) : null,
+    listResponses(access, updateId),
   ]);
 
   return (
@@ -58,6 +60,7 @@ async function Update({ params }: Pick<Props, "params">) {
           initialComment={myResponse?.comment ?? ""}
         />
       )}
+      {responses && <ResponseList data={responses} />}
       <div className="flex flex-col gap-3 sm:flex-row">
         {can(access.facts, "update:edit-published") && (
           <Link
