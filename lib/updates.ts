@@ -57,7 +57,8 @@ function clean(input: UpdateSections): Result<{ sections: UpdateSections }> {
   return { ok: true, sections };
 }
 
-async function withAuthorNames(
+// Adds author names to update rows.
+export async function withAuthorNames(
   rows: (typeof projectUpdate.$inferSelect)[],
 ): Promise<UpdateItem[]> {
   if (rows.length === 0) {
