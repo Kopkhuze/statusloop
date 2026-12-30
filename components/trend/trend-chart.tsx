@@ -23,7 +23,7 @@ const colors: Record<Rating, string> = {
 
 // Each week gets at least this much room; with many weeks the chart scrolls
 // inside its box rather than the page, starting at the most recent weeks.
-const minWeekWidth = 44;
+const minWeekWidth = 36;
 const height = 260;
 
 export function TrendChart({ rows }: { rows: ChartRow[] }) {
@@ -42,7 +42,7 @@ export function TrendChart({ rows }: { rows: ChartRow[] }) {
       role="img"
       aria-label={`Stacked bar chart of weekly ratings over ${rows.length} weeks. Exact counts are in the table below.`}
     >
-      <div style={{ minWidth: rows.length * minWeekWidth + 60 }}>
+      <div style={{ minWidth: rows.length * minWeekWidth + 40 }}>
         <BarChart
           responsive
           data={rows}
