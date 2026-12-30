@@ -7,12 +7,22 @@ import type { Membership } from "@/lib/memberships";
 import { CurrentOrgSwitcher } from "./current-org-switcher";
 import { OrgSwitcher } from "./org-switcher";
 
-const { getSession, listMemberships } = vi.hoisted(() => ({
-  getSession: vi.fn(),
-  listMemberships: vi.fn(),
-}));
+const { getSession, listMemberships, countUnreadElsewhere } = vi.hoisted(
+  () => ({
+    getSession: vi.fn(),
+    listMemberships: vi.fn(),
+    countUnreadElsewhere: vi.fn(),
+  }),
+);
 vi.mock("@/lib/auth", () => ({ auth: { api: { getSession } } }));
 vi.mock("@/lib/memberships", () => ({ listMemberships }));
+vi.mock("@/lib/notifications", () => ({ countUnreadElsewhere }));
+vi.mock("@/lib/access", () => ({
+  getOrgAccess: async () => ({
+    user: { id: "u1" },
+    organizationId: "org-acme",
+  }),
+}));
 vi.mock("@/app/organizations/actions", () => ({
   switchOrganizationAction: vi.fn(),
 }));
@@ -50,13 +60,15 @@ describe("CurrentOrgSwitcher", () => {
     expect(await CurrentOrgSwitcher()).toBeNull();
   });
 
-  it("shows every organization for a user in several", async () => {
+  it("shows every organization for a user in several, with unread elsewhere", async () => {
     listMemberships.mockResolvedValue([acme, globex]);
+    countUnreadElsewhere.mockResolvedValue({ "org-globex": 2 });
     const element = await CurrentOrgSwitcher();
     expect(isValidElement(element)).toBe(true);
     expect(element?.props).toEqual({
       memberships: [acme, globex],
       activeOrganizationId: "org-acme",
+      initialOtherUnread: { "org-globex": 2 },
     });
   });
 });
@@ -71,5 +83,33 @@ describe("OrgSwitcher", () => {
     );
     expect(html).toMatch(/<button[^>]*class="[^"]*\bh-11\b/);
     expect(html).toContain(">Globex</span>");
+  });
+});
+
+describe("OrgSwitcher unread dot", () => {
+  const render = (
+    initialOtherUnread: Record<string, number>,
+    active = "org-acme",
+  ) =>
+    renderToStaticMarkup(
+      createElement(OrgSwitcher, {
+        memberships: [acme, globex],
+        activeOrganizationId: active,
+        initialOtherUnread,
+      }),
+    );
+
+  it("shows a dot when another organization has unread notifications", () => {
+    const html = render({ "org-globex": 3 });
+    expect(html).toContain('data-slot="other-org-unread-dot"');
+    expect(html).toContain("Other organizations have unread notifications");
+  });
+
+  it("shows no dot when nothing is unread elsewhere", () => {
+    expect(render({ "org-globex": 0 })).not.toContain("other-org-unread-dot");
+  });
+
+  it("ignores a count for the active organization, which is on the bell", () => {
+    expect(render({ "org-acme": 5 })).not.toContain("other-org-unread-dot");
   });
 });

@@ -2,7 +2,7 @@
 
 import { BellIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 
 import {
   loadNotificationsAction,
@@ -22,8 +22,7 @@ import {
 import type { NotificationItem } from "@/lib/notifications";
 import { cn } from "@/lib/utils";
 
-/** How often the browser checks for new notifications. */
-export const pollIntervalMs = 45_000;
+import { setUnread, useUnreadCount } from "./notification-summary";
 
 const timeFormat = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
@@ -39,43 +38,10 @@ export const describeNotification = (item: NotificationItem) =>
 
 export function NotificationBell({ initialUnread }: { initialUnread: number }) {
   const router = useRouter();
-  const [unread, setUnread] = useState(initialUnread);
+  // Kept up to date by the shared 45-second check.
+  const unread = useUnreadCount(initialUnread);
   const [items, setItems] = useState<NotificationItem[] | null>(null);
   const [pending, startTransition] = useTransition();
-
-  // Check the count every 45 seconds while the tab is visible, and straight
-  // away when it becomes visible again.
-  useEffect(() => {
-    let timer: ReturnType<typeof setInterval> | undefined;
-    const check = async () => {
-      try {
-        const res = await fetch("/api/notifications", { cache: "no-store" });
-        if (res.ok) {
-          setUnread((await res.json()).unread);
-        }
-      } catch {
-        // Offline for a moment; the next check tries again.
-      }
-    };
-    const start = () => {
-      clearInterval(timer);
-      timer = setInterval(check, pollIntervalMs);
-    };
-    const onVisibility = () => {
-      if (document.hidden) {
-        clearInterval(timer);
-      } else {
-        check();
-        start();
-      }
-    };
-    start();
-    document.addEventListener("visibilitychange", onVisibility);
-    return () => {
-      clearInterval(timer);
-      document.removeEventListener("visibilitychange", onVisibility);
-    };
-  }, []);
 
   const label =
     unread > 0 ? `Notifications, ${unread} unread` : "Notifications";

@@ -1,7 +1,9 @@
 import { headers } from "next/headers";
 
+import { getOrgAccess } from "@/lib/access";
 import { auth } from "@/lib/auth";
 import { listMemberships } from "@/lib/memberships";
+import { countUnreadElsewhere } from "@/lib/notifications";
 
 import { OrgSwitcher } from "./org-switcher";
 
@@ -17,10 +19,12 @@ export async function CurrentOrgSwitcher() {
   if (memberships.length < 2) {
     return null;
   }
+  const access = await getOrgAccess();
   return (
     <OrgSwitcher
       memberships={memberships}
       activeOrganizationId={activeOrganizationId}
+      initialOtherUnread={access ? await countUnreadElsewhere(access) : {}}
     />
   );
 }
