@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { InviteForm } from "@/components/members/invite-form";
 import { MemberRow } from "@/components/members/member-row";
+import { PendingInvitationRow } from "@/components/members/pending-invitation-row";
 import { requireOrgPermission } from "@/lib/access";
+import { listPendingInvitations } from "@/lib/invitations";
 import { listMembers } from "@/lib/members";
 
 export const metadata: Metadata = { title: "Members · Statusloop" };
@@ -14,6 +17,8 @@ export default function MembersPage() {
     </Suspense>
   );
 }
+
+const roleLabels = { admin: "Admin", lead: "Lead", stakeholder: "Stakeholder" };
 
 const joinedFormat = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
@@ -27,7 +32,10 @@ async function Members() {
     "org:manage-members",
     "/settings/members",
   );
-  const members = await listMembers(access);
+  const [members, invitations] = await Promise.all([
+    listMembers(access),
+    listPendingInvitations(access),
+  ]);
 
   return (
     <div className="space-y-6">
@@ -51,6 +59,36 @@ async function Members() {
           />
         ))}
       </ul>
+
+      <section aria-labelledby="invite-heading" className="space-y-3">
+        <h2 id="invite-heading" className="font-heading text-lg font-semibold">
+          Invite someone
+        </h2>
+        <InviteForm />
+      </section>
+
+      {invitations.length > 0 && (
+        <section aria-labelledby="pending-heading" className="space-y-3">
+          <h2
+            id="pending-heading"
+            className="font-heading text-lg font-semibold"
+          >
+            Pending invitations
+          </h2>
+          <ul className="divide-y rounded-xl border">
+            {invitations.map((invitation) => (
+              <PendingInvitationRow
+                key={invitation.id}
+                id={invitation.id}
+                email={invitation.email}
+                roleLabel={roleLabels[invitation.role]}
+                expiry={joinedFormat.format(invitation.expiresAt)}
+                expired={invitation.expired}
+              />
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }

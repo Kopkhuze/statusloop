@@ -21,8 +21,8 @@ describe("proxy", () => {
     );
   });
 
-  it("lets the login and sign-up pages through", () => {
-    for (const path of ["/login", "/sign-up"]) {
+  it("lets the login, sign-up and invitation pages through", () => {
+    for (const path of ["/login", "/sign-up", "/invite/abc123"]) {
       expect(proxy(request(path)).headers.get("location")).toBeNull();
     }
   });
