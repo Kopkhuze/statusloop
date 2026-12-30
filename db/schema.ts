@@ -15,6 +15,7 @@ import {
 } from "drizzle-orm/pg-core";
 
 import { orgRoleNames } from "../lib/org-roles";
+import { ratingNames } from "../lib/ratings";
 
 // Better Auth's tables (https://www.better-auth.com/docs/concepts/database).
 // Property names are the field names Better Auth uses; columns are snake_case.
@@ -284,6 +285,42 @@ export const updateRevision = pgTable(
     unique("update_revision_update_id_revision_number_unique").on(
       table.updateId,
       table.revisionNumber,
+    ),
+  ],
+);
+
+// A stakeholder's rating of a published update, with an optional comment.
+// One per stakeholder per update; responding again updates it.
+export const response = pgTable(
+  "response",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    orgId: text("org_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    updateId: text("update_id")
+      .notNull()
+      .references(() => projectUpdate.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    rating: text("rating").notNull(),
+    comment: text("comment"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    unique("response_update_id_user_id_unique").on(
+      table.updateId,
+      table.userId,
+    ),
+    check(
+      "response_rating_check",
+      sql.raw(
+        `"rating" in (${ratingNames.map((rating) => `'${rating}'`).join(", ")})`,
+      ),
     ),
   ],
 );
