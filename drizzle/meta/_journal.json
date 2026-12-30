@@ -29,6 +29,13 @@
       "when": 1798611459470,
       "tag": "0003_invitation_project",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798613150934,
+      "tag": "0004_updates",
+      "breakpoints": true
     }
   ]
 }

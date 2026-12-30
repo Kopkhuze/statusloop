@@ -216,3 +216,41 @@ export const projectMember = pgTable(
     ),
   ],
 );
+
+// Weekly updates, with the fixed three-section template. published_at is null
+// while it's a draft.
+export const projectUpdate = pgTable(
+  "update",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    orgId: text("org_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    projectId: text("project_id").notNull(),
+    authorId: text("author_id")
+      .notNull()
+      .references(() => user.id),
+    doneThisWeek: text("done_this_week").notNull().default(""),
+    nextWeek: text("next_week").notNull().default(""),
+    risksBlockers: text("risks_blockers").notNull().default(""),
+    publishedAt: timestamp("published_at", { withTimezone: true }),
+    editedAt: timestamp("edited_at", { withTimezone: true }),
+    editedBy: text("edited_by").references(() => user.id),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    index("update_project_id_published_at_idx").on(
+      table.projectId,
+      table.publishedAt,
+    ),
+    // The update belongs to a project in the same organization.
+    foreignKey({
+      name: "update_project_org_fk",
+      columns: [table.projectId, table.orgId],
+      foreignColumns: [project.id, project.orgId],
+    }).onDelete("cascade"),
+  ],
+);
