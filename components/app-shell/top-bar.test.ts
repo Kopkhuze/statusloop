@@ -16,6 +16,12 @@ vi.mock("./current-org-switcher", () => ({
   CurrentOrgSwitcher: () =>
     createElement("div", { id: "current-org-switcher" }),
 }));
+vi.mock("./current-notification-bell", () => ({
+  CurrentNotificationBell: () =>
+    createElement("div", { id: "current-notification-bell" }),
+}));
+// The bell's server actions read the session too.
+vi.mock("@/app/notifications/actions", () => ({}));
 
 const render = <P extends object>(
   component: (props: P) => React.ReactNode,
@@ -38,15 +44,25 @@ describe("top bar", () => {
 
   it("shows the bell and the signed-in user's menu", () => {
     const html = render(TopBar);
-    expect(html).toContain(render(NotificationBell));
+    expect(html).toContain('id="current-notification-bell"');
     expect(html).toContain('id="current-user-menu"');
   });
 });
 
 describe("top bar buttons", () => {
   it("give the bell a 44px tap target", () => {
-    expect(render(NotificationBell)).toMatch(tapTarget);
-    expect(render(NotificationBell)).toContain('aria-label="Notifications"');
+    const html = render(NotificationBell, { initialUnread: 0 });
+    expect(html).toMatch(tapTarget);
+    expect(html).toContain('aria-label="Notifications"');
+  });
+
+  it("show the unread count on the bell", () => {
+    const html = render(NotificationBell, { initialUnread: 3 });
+    expect(html).toContain('aria-label="Notifications, 3 unread"');
+    expect(html).toContain(">3</span>");
+    expect(render(NotificationBell, { initialUnread: 120 })).toContain(
+      ">99+</span>",
+    );
   });
 
   it("give the user menu a 44px tap target and the user's name", () => {

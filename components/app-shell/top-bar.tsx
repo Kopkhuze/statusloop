@@ -3,7 +3,7 @@ import { Suspense } from "react";
 
 import { CurrentOrgSwitcher } from "./current-org-switcher";
 import { CurrentUserMenu } from "./current-user-menu";
-import { NotificationBell } from "./notification-bell";
+import { CurrentNotificationBell } from "./current-notification-bell";
 
 export function TopBar() {
   return (
@@ -20,7 +20,9 @@ export function TopBar() {
             <CurrentOrgSwitcher />
           </Suspense>
         </div>
-        <NotificationBell />
+        <Suspense fallback={<div className="size-11" />}>
+          <CurrentNotificationBell />
+        </Suspense>
         <Suspense fallback={<div className="size-11" />}>
           <CurrentUserMenu />
         </Suspense>
