@@ -1,17 +1,22 @@
 import { NextResponse } from "next/server";
 
 import { getOrgAccess } from "@/lib/access";
-import { countUnread } from "@/lib/notifications";
+import { countUnread, countUnreadElsewhere } from "@/lib/notifications";
 
-// Polled by the bell every 45 seconds: the signed-in user's unread count in
-// their active organization.
+// Polled every 45 seconds by the bell and the organization switcher: the
+// signed-in user's unread count in their active organization and in each of
+// their other organizations.
 export async function GET() {
   const access = await getOrgAccess();
   if (!access) {
     return NextResponse.json({ error: "Not signed in." }, { status: 401 });
   }
+  const [unread, otherOrgs] = await Promise.all([
+    countUnread(access),
+    countUnreadElsewhere(access),
+  ]);
   return NextResponse.json(
-    { unread: await countUnread(access) },
+    { unread, otherOrgs },
     { headers: { "cache-control": "no-store" } },
   );
 }

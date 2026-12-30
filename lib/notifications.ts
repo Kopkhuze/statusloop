@@ -2,8 +2,9 @@ import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 
 import { db } from "@/db";
 import { notification, project, projectMember, user } from "@/db/schema";
-import type { ScopedQueries } from "@/db/scoped";
+import { forOrganization, type ScopedQueries } from "@/db/scoped";
 import type { OrgAccess } from "@/lib/access";
+import { listMemberships } from "@/lib/memberships";
 
 // In-app notifications. They're created inside the transaction of whatever
 // caused them, so they exist exactly when that change does.
@@ -175,5 +176,33 @@ export async function markAllRead(access: OrgAccess): Promise<void> {
     notification,
     { readAt: new Date() },
     and(mine(access), isNull(notification.readAt)),
+  );
+}
+
+/**
+ * The user's unread notification count in each of their other organizations
+ * (not the active one), keyed by organization ID. Each count is scoped to
+ * its own organization.
+ */
+export async function countUnreadElsewhere(
+  access: OrgAccess,
+): Promise<Record<string, number>> {
+  const memberships = await listMemberships(access.user.id);
+  const others = memberships.filter(
+    (m) => m.organizationId !== access.organizationId,
+  );
+  const counts = await Promise.all(
+    others.map((m) =>
+      forOrganization(m.organizationId).count(
+        notification,
+        and(
+          eq(notification.recipientId, access.user.id),
+          isNull(notification.readAt),
+        ),
+      ),
+    ),
+  );
+  return Object.fromEntries(
+    others.map((m, i) => [m.organizationId, counts[i]]),
   );
 }

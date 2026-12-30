@@ -15,6 +15,7 @@ import { forOrganization } from "@/db/scoped";
 import { requireOrgAccess, requireProjectPermission } from "@/lib/access";
 import {
   countUnread,
+  countUnreadElsewhere,
   listNotifications,
   markAllRead,
   markRead,
@@ -326,6 +327,22 @@ describe("reading notifications", () => {
     );
     expect(await countUnread(await orgAccessAs(people.stakeholder))).toBe(
       before - 1,
+    );
+  });
+
+  it("counts unread in each other organization, not the active one", async () => {
+    await published();
+    expect(
+      await countUnreadElsewhere(await orgAccessAs(people.stakeholder)),
+    ).toEqual({ [otherOrgId]: 1 });
+    expect(
+      await countUnreadElsewhere(
+        await orgAccessAs(people.stakeholder, otherOrgId),
+      ),
+    ).toEqual({ [orgId]: 1 });
+    // Someone in one organization has no others.
+    expect(await countUnreadElsewhere(await orgAccessAs(people.other))).toEqual(
+      {},
     );
   });
 
