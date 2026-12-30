@@ -1,15 +1,19 @@
+import Link from "next/link";
 import { Suspense } from "react";
 
 import { AddPeople } from "@/components/project-members/add-people";
 import { InviteToProject } from "@/components/project-members/invite-to-project";
 import { RemoveMemberButton } from "@/components/project-members/remove-member-button";
 import { ArchiveButton } from "@/components/projects/archive-button";
+import { buttonVariants } from "@/components/ui/button";
 import { RoleBadge } from "@/components/projects/role-badge";
 import { requireProjectPermission } from "@/lib/access";
 import { can } from "@/lib/permissions";
 import { listPendingProjectInvitations } from "@/lib/project-invitations";
 import { listAddableMembers } from "@/lib/project-members";
 import { listProjectMembers } from "@/lib/projects";
+import { listDrafts, type UpdateItem } from "@/lib/updates";
+import { cn } from "@/lib/utils";
 
 const dateFormat = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
@@ -38,14 +42,16 @@ async function Project({
   const { project } = access;
   const archived = project.archivedAt !== null;
   const canManageMembers = can(access.facts, "project:manage-members");
+  const canWrite = can(access.facts, "draft:write");
   const canArchive = can(
     access.facts,
     archived ? "project:unarchive" : "project:archive",
   );
-  const [members, candidates, invitations] = await Promise.all([
+  const [members, candidates, invitations, drafts] = await Promise.all([
     listProjectMembers(access, project.id),
     canManageMembers ? listAddableMembers(access) : [],
     canManageMembers ? listPendingProjectInvitations(access) : [],
+    listDrafts(access),
   ]);
 
   return (
@@ -67,9 +73,43 @@ async function Project({
       </header>
 
       <section aria-labelledby="updates-heading" className="space-y-2">
-        <h2 id="updates-heading" className="font-heading text-lg font-semibold">
-          Updates
-        </h2>
+        <div className="flex items-center justify-between gap-3">
+          <h2
+            id="updates-heading"
+            className="font-heading text-lg font-semibold"
+          >
+            Updates
+          </h2>
+          {canWrite && (
+            <Link
+              href={`/projects/${project.id}/updates/new`}
+              className={cn(buttonVariants(), "h-11 px-4")}
+            >
+              New update
+            </Link>
+          )}
+        </div>
+        {drafts.length > 0 && (
+          <div className="space-y-2 rounded-xl bg-muted/50 p-3">
+            <h3 className="text-sm font-medium">
+              Drafts{" "}
+              <span className="text-muted-foreground">
+                (only leads see these)
+              </span>
+            </h3>
+            <ul className="divide-y rounded-lg border bg-background">
+              {drafts.map((draft) => (
+                <li key={draft.id}>
+                  <DraftLink
+                    projectId={project.id}
+                    draft={draft}
+                    editable={canWrite}
+                  />
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         <p className="rounded-xl border border-dashed px-4 py-6 text-center text-muted-foreground">
           No updates yet.
         </p>
@@ -132,6 +172,43 @@ async function Project({
           <ArchiveButton projectId={project.id} archived={archived} />
         </section>
       )}
+    </div>
+  );
+}
+
+function DraftLink({
+  projectId,
+  draft,
+  editable,
+}: {
+  projectId: string;
+  draft: UpdateItem;
+  editable: boolean;
+}) {
+  const preview =
+    draft.doneThisWeek ||
+    draft.nextWeek ||
+    draft.risksBlockers ||
+    "Empty draft";
+  const content = (
+    <>
+      <span className="line-clamp-1 break-words">{preview}</span>
+      <span className="text-xs text-muted-foreground">
+        {draft.authorName} · saved {dateFormat.format(draft.updatedAt)}
+      </span>
+    </>
+  );
+  // On an archived project, leads can still see drafts but not edit them.
+  return editable ? (
+    <Link
+      href={`/projects/${projectId}/updates/${draft.id}/edit`}
+      className="flex min-h-11 flex-col justify-center px-3 py-2 hover:bg-muted/50"
+    >
+      {content}
+    </Link>
+  ) : (
+    <div className="flex min-h-11 flex-col justify-center px-3 py-2">
+      {content}
     </div>
   );
 }
