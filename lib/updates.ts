@@ -1,7 +1,7 @@
 import { and, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 
 import { db } from "@/db";
-import { projectUpdate, user } from "@/db/schema";
+import { projectUpdate, updateRevision, user } from "@/db/schema";
 import type { ProjectAccess } from "@/lib/access";
 import { can } from "@/lib/permissions";
 
@@ -253,4 +253,130 @@ export async function listPublished(
     )
     .orderBy(desc(projectUpdate.publishedAt));
   return withAuthorNames(rows);
+}
+
+const publishedOf = (access: ProjectAccess) =>
+  and(
+    eq(projectUpdate.projectId, access.project.id),
+    isNotNull(projectUpdate.publishedAt),
+  );
+
+/** One of the project's published updates, or null. */
+export async function getPublished(
+  access: ProjectAccess,
+  updateId: string,
+): Promise<UpdateItem | null> {
+  if (!can(access.facts, "project:view")) {
+    return null;
+  }
+  const rows = await access.db.select(
+    projectUpdate,
+    and(publishedOf(access), eq(projectUpdate.id, updateId)),
+  );
+  return (await withAuthorNames(rows))[0] ?? null;
+}
+
+/**
+ * Edits a published update. In one transaction, the content from before the
+ * edit is saved as the next revision, then the change is applied. Saving
+ * without changes saves no revision. Sends no notifications.
+ */
+export async function editPublished(
+  access: ProjectAccess,
+  updateId: string,
+  input: UpdateSections,
+): Promise<Result<{ changed: boolean }>> {
+  if (!can(access.facts, "update:edit-published")) {
+    return {
+      ok: false,
+      error: "Only the project's leads can edit published updates.",
+    };
+  }
+  const cleaned = clean(input);
+  if (!cleaned.ok) {
+    return cleaned;
+  }
+  const publishable = checkPublishable(cleaned.sections);
+  if (!publishable.ok) {
+    return publishable;
+  }
+  const next = cleaned.sections;
+
+  return access.db.transaction(async (tx) => {
+    // Edits to the same organization's updates take turns, so two edits
+    // can't claim the same revision number.
+    await tx.lockOrganization();
+    const where = and(publishedOf(access), eq(projectUpdate.id, updateId));
+    const [current] = await tx.select(projectUpdate, where);
+    if (!current) {
+      return { ok: false, error: "That update wasn't found." };
+    }
+    const unchanged =
+      current.doneThisWeek === next.doneThisWeek &&
+      current.nextWeek === next.nextWeek &&
+      current.risksBlockers === next.risksBlockers;
+    if (unchanged) {
+      return { ok: true, changed: false };
+    }
+
+    const previous = await tx.select(
+      updateRevision,
+      eq(updateRevision.updateId, updateId),
+    );
+    await tx.insert(updateRevision, {
+      updateId,
+      revisionNumber: previous.length + 1,
+      doneThisWeek: current.doneThisWeek,
+      nextWeek: current.nextWeek,
+      risksBlockers: current.risksBlockers,
+      editedBy: access.user.id,
+    });
+    await tx.update(
+      projectUpdate,
+      { ...next, editedAt: new Date(), editedBy: access.user.id },
+      where,
+    );
+    return { ok: true, changed: true };
+  });
+}
+
+export type Revision = UpdateSections & {
+  revisionNumber: number;
+  replacedBy: string;
+  replacedAt: Date;
+};
+
+/** A published update's previous versions, newest first. */
+export async function listRevisions(
+  access: ProjectAccess,
+  updateId: string,
+): Promise<Revision[]> {
+  if (!(await getPublished(access, updateId))) {
+    return [];
+  }
+  const rows = await access.db
+    .select(updateRevision, eq(updateRevision.updateId, updateId))
+    .orderBy(desc(updateRevision.revisionNumber));
+  if (rows.length === 0) {
+    return [];
+  }
+  // Names of the leads who made the edits.
+  const editors = await db
+    .select({ id: user.id, name: user.name })
+    .from(user)
+    .where(
+      inArray(
+        user.id,
+        rows.map((row) => row.editedBy),
+      ),
+    );
+  const names = new Map(editors.map((e) => [e.id, e.name]));
+  return rows.map((row) => ({
+    revisionNumber: row.revisionNumber,
+    doneThisWeek: row.doneThisWeek,
+    nextWeek: row.nextWeek,
+    risksBlockers: row.risksBlockers,
+    replacedBy: names.get(row.editedBy) ?? "Unknown",
+    replacedAt: row.createdAt,
+  }));
 }

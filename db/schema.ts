@@ -6,6 +6,7 @@ import {
   check,
   foreignKey,
   index,
+  integer,
   pgTable,
   primaryKey,
   text,
@@ -252,5 +253,37 @@ export const projectUpdate = pgTable(
       columns: [table.projectId, table.orgId],
       foreignColumns: [project.id, project.orgId],
     }).onDelete("cascade"),
+  ],
+);
+
+// Earlier versions of a published update, saved each time it's edited.
+// Revision 1 is the content as first published.
+export const updateRevision = pgTable(
+  "update_revision",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    orgId: text("org_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    updateId: text("update_id")
+      .notNull()
+      .references(() => projectUpdate.id, { onDelete: "cascade" }),
+    revisionNumber: integer("revision_number").notNull(),
+    doneThisWeek: text("done_this_week").notNull(),
+    nextWeek: text("next_week").notNull(),
+    risksBlockers: text("risks_blockers").notNull(),
+    // Whose edit replaced this version.
+    editedBy: text("edited_by")
+      .notNull()
+      .references(() => user.id),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    unique("update_revision_update_id_revision_number_unique").on(
+      table.updateId,
+      table.revisionNumber,
+    ),
   ],
 );
