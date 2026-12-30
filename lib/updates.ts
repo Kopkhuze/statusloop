@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 
 import { db } from "@/db";
 import { projectUpdate, user } from "@/db/schema";
@@ -163,4 +163,94 @@ export async function saveDraft(
   return saved.length > 0
     ? { ok: true }
     : { ok: false, error: "That draft wasn't found." };
+}
+
+/** Sections that must be filled in to publish. */
+export const requiredSections = ["doneThisWeek", "nextWeek"] as const;
+
+/** Checks that the sections required to publish are filled in. */
+export function checkPublishable(
+  sections: UpdateSections,
+): { ok: true } | { ok: false; field: keyof UpdateSections; error: string } {
+  for (const field of requiredSections) {
+    if (!sections[field].trim()) {
+      return {
+        ok: false,
+        field,
+        error: `Fill in "${sectionLabels[field]}" to publish.`,
+      };
+    }
+  }
+  return { ok: true };
+}
+
+/**
+ * Saves the draft's content and publishes it, so the project's stakeholders
+ * see it. Publishing can't be undone. Without `updateId`, publishes a new
+ * update straight away.
+ */
+export async function publishUpdate(
+  access: ProjectAccess,
+  updateId: string | null,
+  input: UpdateSections,
+): Promise<Result<{ updateId: string }>> {
+  if (!can(access.facts, "update:publish")) {
+    return {
+      ok: false,
+      error: "Only the project's leads can publish updates.",
+    };
+  }
+  const cleaned = clean(input);
+  if (!cleaned.ok) {
+    return cleaned;
+  }
+  const publishable = checkPublishable(cleaned.sections);
+  if (!publishable.ok) {
+    return publishable;
+  }
+
+  const publishedAt = new Date();
+  if (!updateId) {
+    const [created] = await access.db
+      .insert(projectUpdate, {
+        projectId: access.project.id,
+        authorId: access.user.id,
+        ...cleaned.sections,
+        publishedAt,
+      })
+      .returning({ id: projectUpdate.id });
+    return { ok: true, updateId: created.id };
+  }
+  const published = await access.db
+    .update(
+      projectUpdate,
+      { ...cleaned.sections, publishedAt },
+      and(draftsOf(access), eq(projectUpdate.id, updateId)),
+    )
+    .returning({ id: projectUpdate.id });
+  return published.length > 0
+    ? { ok: true, updateId }
+    : {
+        ok: false,
+        error: "That draft wasn't found. It may already be published.",
+      };
+}
+
+/** The project's published updates, newest first. */
+export async function listPublished(
+  access: ProjectAccess,
+): Promise<UpdateItem[]> {
+  if (!can(access.facts, "project:view")) {
+    return [];
+  }
+  const rows = await access.db
+    .select(
+      projectUpdate,
+      and(
+        eq(projectUpdate.projectId, access.project.id),
+        isNotNull(projectUpdate.publishedAt),
+      ),
+    )
+    .orderBy(desc(projectUpdate.publishedAt));
+  return withAuthorNames(rows);
 }
