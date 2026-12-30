@@ -30,6 +30,7 @@ const allowed: Record<Action, string[]> = {
   ],
   "project:manage-members": ["admin/*/open", "lead/lead/open"],
   "project:archive": ["admin/*/open", "lead/lead/open"],
+  "project:unarchive": ["admin/*/archived", "lead/lead/archived"],
   "draft:view": ["admin/lead/*", "lead/lead/*"],
   "draft:write": ["admin/lead/open", "lead/lead/open"],
   "update:publish": ["admin/lead/open", "lead/lead/open"],

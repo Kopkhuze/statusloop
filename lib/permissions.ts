@@ -14,6 +14,7 @@ export const actions = [
   "project:view", // the project, published updates, history, previous versions, trend chart
   "project:manage-members", // add or remove members, invite to the project
   "project:archive",
+  "project:unarchive",
   "draft:view",
   "draft:write", // create and edit drafts
   "update:publish",
@@ -67,6 +68,8 @@ export function can(facts: Facts, action: Action): boolean {
     case "project:manage-members":
     case "project:archive":
       return writable && (isOrgAdmin || isLead);
+    case "project:unarchive":
+      return projectArchived && (isOrgAdmin || isLead);
     case "draft:view":
       return isLead;
     case "draft:write":
