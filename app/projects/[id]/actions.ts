@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { requireProjectPermission } from "@/lib/access";
+import { listHistory, type HistoryPage } from "@/lib/history";
 import {
   cancelProjectInvitation,
   inviteToProject,
@@ -115,4 +116,16 @@ export async function setProjectArchivedAction(
   }
   revalidatePath("/", "layout");
   return {};
+}
+
+export async function loadMoreHistoryAction(
+  projectId: string,
+  cursor: string,
+): Promise<HistoryPage> {
+  const access = await requireProjectPermission(
+    projectId,
+    "project:view",
+    `/projects/${projectId}`,
+  );
+  return listHistory(access, cursor);
 }
