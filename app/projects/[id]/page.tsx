@@ -121,7 +121,10 @@ async function Project({
           <ol className="space-y-3">
             {published.map((update) => (
               <li key={update.id}>
-                <UpdateCard update={update} />
+                <UpdateCard
+                  update={update}
+                  href={`/projects/${project.id}/updates/${update.id}`}
+                />
               </li>
             ))}
           </ol>

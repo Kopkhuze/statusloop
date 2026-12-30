@@ -4,47 +4,60 @@ import { Suspense } from "react";
 
 import { UpdateForm } from "@/components/updates/update-form";
 import { requireProjectPermission } from "@/lib/access";
-import { getDraft } from "@/lib/updates";
+import { can } from "@/lib/permissions";
+import { getDraft, getPublished } from "@/lib/updates";
 
-export const metadata: Metadata = { title: "Edit draft · Statusloop" };
+export const metadata: Metadata = { title: "Edit update · Statusloop" };
 
 type Props = PageProps<"/projects/[id]/updates/[updateId]/edit">;
 
-export default function EditDraftPage({ params, searchParams }: Props) {
+export default function EditUpdatePage({ params, searchParams }: Props) {
   return (
     <Suspense>
-      <EditDraft params={params} searchParams={searchParams} />
+      <EditUpdate params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function EditDraft({ params, searchParams }: Props) {
+async function EditUpdate({ params, searchParams }: Props) {
   const { id, updateId } = await params;
-  // Drafts are for the project's leads only; everyone else gets not-found.
+  // Only the project's leads may edit updates; everyone else gets not-found.
   const access = await requireProjectPermission(
     id,
     "draft:write",
     `/projects/${id}/updates/${updateId}/edit`,
   );
+
   const draft = await getDraft(access, updateId);
-  if (!draft) {
+  const published =
+    !draft && can(access.facts, "update:edit-published")
+      ? await getPublished(access, updateId)
+      : null;
+  const update = draft ?? published;
+  if (!update) {
     notFound();
   }
+
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <header className="space-y-1">
-        <p className="text-sm text-muted-foreground break-words">
+        <p className="text-sm break-words text-muted-foreground">
           {access.project.name}
         </p>
-        <h1 className="font-heading text-2xl font-semibold">Edit draft</h1>
+        <h1 className="font-heading text-2xl font-semibold">
+          {draft ? "Edit draft" : "Edit update"}
+        </h1>
         <p className="text-sm text-muted-foreground">
-          Started by {draft.authorName}
+          {draft
+            ? `Started by ${update.authorName}`
+            : "The current version is kept under previous versions."}
         </p>
       </header>
       <UpdateForm
         projectId={id}
-        updateId={draft.id}
-        initial={draft}
+        updateId={update.id}
+        initial={update}
+        published={!draft}
         justCreated={(await searchParams).saved === "1"}
       />
     </div>

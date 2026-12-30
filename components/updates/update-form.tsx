@@ -43,11 +43,14 @@ export function UpdateForm({
   updateId,
   initial,
   justCreated = false,
+  published = false,
 }: {
   projectId: string;
   updateId: string | null;
   initial: UpdateFormValues;
   justCreated?: boolean;
+  /** Editing a published update rather than a draft. */
+  published?: boolean;
 }) {
   const [state, action, pending] = useActionState<UpdateFormState, FormData>(
     saveDraftAction.bind(null, projectId, updateId),
@@ -83,38 +86,75 @@ export function UpdateForm({
           {state.error}
         </p>
       )}
-      {saved && !state?.error && (
+      {saved && !published && !state?.error && (
         <p role="status" className="text-sm text-muted-foreground">
           Draft saved. Only the project&apos;s leads can see it.
         </p>
       )}
       <div className="flex flex-col gap-3 sm:flex-row">
-        <Button
-          type="submit"
-          name="intent"
-          value="publish"
-          className="h-11 px-4"
-          disabled={pending}
-        >
-          Publish
-        </Button>
-        <Button
-          type="submit"
-          name="intent"
-          value="save"
-          variant="outline"
-          className="h-11 px-4"
-          disabled={pending}
-        >
-          Save draft
-        </Button>
-        <Link
-          href={`/projects/${projectId}`}
-          className={cn(buttonVariants({ variant: "outline" }), "h-11 px-4")}
-        >
-          Back to project
-        </Link>
+        {published ? (
+          <>
+            <Button
+              type="submit"
+              name="intent"
+              value="edit"
+              className="h-11 px-4"
+              disabled={pending}
+            >
+              Save changes
+            </Button>
+            <Link
+              href={`/projects/${projectId}/updates/${updateId}`}
+              className={cn(
+                buttonVariants({ variant: "outline" }),
+                "h-11 px-4",
+              )}
+            >
+              Cancel
+            </Link>
+          </>
+        ) : (
+          <DraftButtons projectId={projectId} pending={pending} />
+        )}
       </div>
     </form>
+  );
+}
+
+function DraftButtons({
+  projectId,
+  pending,
+}: {
+  projectId: string;
+  pending: boolean;
+}) {
+  return (
+    <>
+      <Button
+        type="submit"
+        name="intent"
+        value="publish"
+        className="h-11 px-4"
+        disabled={pending}
+      >
+        Publish
+      </Button>
+      <Button
+        type="submit"
+        name="intent"
+        value="save"
+        variant="outline"
+        className="h-11 px-4"
+        disabled={pending}
+      >
+        Save draft
+      </Button>
+      <Link
+        href={`/projects/${projectId}`}
+        className={cn(buttonVariants({ variant: "outline" }), "h-11 px-4")}
+      >
+        Back to project
+      </Link>
+    </>
   );
 }

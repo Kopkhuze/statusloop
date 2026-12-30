@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { requireProjectPermission } from "@/lib/access";
 import {
   createDraft,
+  editPublished,
   publishUpdate,
   saveDraft,
   type UpdateSections,
@@ -42,6 +43,16 @@ export async function saveDraftAction(
     projectPath,
   );
   const values = sectionsFrom(form);
+
+  if (form.get("intent") === "edit" && updateId) {
+    // editPublished() refuses people who may not edit published updates.
+    const result = await editPublished(access, updateId, values);
+    if (!result.ok) {
+      return { error: result.error, field: result.field, values };
+    }
+    revalidatePath(projectPath);
+    redirect(`${projectPath}/updates/${updateId}`);
+  }
 
   if (form.get("intent") === "publish") {
     const result = await publishUpdate(access, updateId, values);
