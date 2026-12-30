@@ -40,6 +40,7 @@ const allowed: Record<Action, string[]> = {
     "lead/stakeholder/open",
     "stakeholder/stakeholder/open",
   ],
+  "response:view-missing": ["admin/lead/*", "lead/lead/*"],
 };
 
 const orgRoles: (OrgRole | null)[] = [...orgRoleNames, null];

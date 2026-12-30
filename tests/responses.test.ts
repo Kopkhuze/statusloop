@@ -12,7 +12,7 @@ import {
 import { client, db } from "@/db";
 import { project, projectMember, response } from "@/db/schema";
 import { requireProjectPermission } from "@/lib/access";
-import { getMyResponse, respond } from "@/lib/responses";
+import { getMyResponse, listResponses, respond } from "@/lib/responses";
 import { createDraft, publishUpdate } from "@/lib/updates";
 
 import { fixtures, sessionFor } from "./fixtures";
@@ -200,5 +200,80 @@ describe("respond", () => {
       rating: "great",
     });
     expect(result).toMatchObject({ ok: false });
+  });
+});
+
+describe("listResponses", () => {
+  const removeFromProject = (userId: string) =>
+    db
+      .update(projectMember)
+      .set({ removedAt: new Date() })
+      .where(
+        and(
+          eq(projectMember.projectId, projectId),
+          eq(projectMember.userId, userId),
+        ),
+      );
+
+  it("counts ratings to match the list, newest first, with an edited marker", async () => {
+    await respond(await accessAs(people.stakeholder), updateId, {
+      rating: "at_risk",
+    });
+    await respond(await accessAs(people.other), updateId, {
+      rating: "on_track",
+      comment: "Nice work",
+    });
+    await respond(await accessAs(people.other), updateId, {
+      rating: "off_track",
+    });
+
+    const data = await listResponses(await accessAs(people.lead), updateId);
+    expect(data?.counts).toEqual({ on_track: 0, at_risk: 1, off_track: 1 });
+    expect(
+      data?.responses.map((r) => [r.name, r.rating, r.comment, r.edited]),
+    ).toEqual([
+      ["Oli Other", "off_track", "Nice work", true],
+      ["Sid Stakeholder", "at_risk", null, false],
+    ]);
+  });
+
+  it("shows leads which active stakeholders haven't responded", async () => {
+    await respond(await accessAs(people.stakeholder), updateId, {
+      rating: "on_track",
+    });
+    const data = await listResponses(await accessAs(people.lead), updateId);
+    expect(data?.notResponded).toEqual([
+      { userId: people.other, name: "Oli Other" },
+    ]);
+  });
+
+  it.each(["stakeholder", "admin"] as const)(
+    "doesn't show a project %s who hasn't responded",
+    async (who) => {
+      const data = await listResponses(await accessAs(people[who]), updateId);
+      expect(data?.notResponded).toBeNull();
+      expect(data?.counts).toEqual({ on_track: 0, at_risk: 0, off_track: 0 });
+    },
+  );
+
+  it("keeps responses from removed members, but doesn't list them as missing", async () => {
+    await respond(await accessAs(people.stakeholder), updateId, {
+      rating: "on_track",
+    });
+    await removeFromProject(people.stakeholder);
+    await removeFromProject(people.other);
+
+    const data = await listResponses(await accessAs(people.lead), updateId);
+    expect(data?.responses.map((r) => r.name)).toEqual(["Sid Stakeholder"]);
+    expect(data?.counts.on_track).toBe(1);
+    expect(data?.notResponded).toEqual([]);
+  });
+
+  it("returns nothing for a draft", async () => {
+    const draft = await createDraft(await accessAs(people.lead), sections);
+    if (!draft.ok) throw new Error(draft.error);
+    expect(
+      await listResponses(await accessAs(people.lead), draft.updateId),
+    ).toBeNull();
   });
 });

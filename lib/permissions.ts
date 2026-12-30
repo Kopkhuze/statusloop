@@ -20,6 +20,7 @@ export const actions = [
   "update:publish",
   "update:edit-published",
   "response:submit", // submit or edit your own response
+  "response:view-missing", // see which stakeholders haven't responded
 ] as const;
 export type Action = (typeof actions)[number];
 
@@ -71,6 +72,7 @@ export function can(facts: Facts, action: Action): boolean {
     case "project:unarchive":
       return projectArchived && (isOrgAdmin || isLead);
     case "draft:view":
+    case "response:view-missing":
       return isLead;
     case "draft:write":
     case "update:publish":

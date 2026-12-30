@@ -1,6 +1,7 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 
-import { response } from "@/db/schema";
+import { db } from "@/db";
+import { projectMember, response, user } from "@/db/schema";
 import type { ProjectAccess } from "@/lib/access";
 import { can } from "@/lib/permissions";
 import { ratingNames, type Rating } from "@/lib/ratings";
@@ -84,4 +85,94 @@ export async function respond(
       },
     });
   return { ok: true };
+}
+
+export type ResponseItem = {
+  userId: string;
+  name: string;
+  rating: Rating;
+  comment: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+  edited: boolean;
+};
+
+export type RatingCounts = Record<Rating, number>;
+
+export type UpdateResponses = {
+  counts: RatingCounts;
+  responses: ResponseItem[];
+  /** Active stakeholders who haven't responded; only for the project's leads. */
+  notResponded: { userId: string; name: string }[] | null;
+};
+
+export const countRatings = (ratings: Rating[]): RatingCounts => {
+  const counts: RatingCounts = { on_track: 0, at_risk: 0, off_track: 0 };
+  for (const rating of ratings) {
+    counts[rating] += 1;
+  }
+  return counts;
+};
+
+/**
+ * The responses to a published update, newest first, including those from
+ * people since removed from the project.
+ */
+export async function listResponses(
+  access: ProjectAccess,
+  updateId: string,
+): Promise<UpdateResponses | null> {
+  if (!(await getPublished(access, updateId))) {
+    return null;
+  }
+  const rows = await access.db
+    .select(response, eq(response.updateId, updateId))
+    .orderBy(desc(response.updatedAt));
+
+  const showMissing = can(access.facts, "response:view-missing");
+  const stakeholders = showMissing
+    ? await access.db.select(
+        projectMember,
+        and(
+          eq(projectMember.projectId, access.project.id),
+          eq(projectMember.projectRole, "stakeholder"),
+          isNull(projectMember.removedAt),
+        ),
+      )
+    : [];
+
+  const userIds = [
+    ...new Set([...rows, ...stakeholders].map((row) => row.userId)),
+  ];
+  // Names of the people who responded or are on the project.
+  const people = userIds.length
+    ? await db
+        .select({ id: user.id, name: user.name })
+        .from(user)
+        .where(inArray(user.id, userIds))
+    : [];
+  const names = new Map(people.map((p) => [p.id, p.name]));
+  const nameOf = (id: string) => names.get(id) ?? "Unknown";
+
+  const responses = rows.map((row) => ({
+    userId: row.userId,
+    name: nameOf(row.userId),
+    rating: row.rating as Rating,
+    comment: row.comment,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+    edited: row.updatedAt.getTime() > row.createdAt.getTime(),
+  }));
+  const responded = new Set(rows.map((row) => row.userId));
+
+  return {
+    counts: countRatings(responses.map((r) => r.rating)),
+    responses,
+    notResponded: showMissing
+      ? stakeholders
+          .filter((s) => !responded.has(s.userId))
+          .map((s) => ({ userId: s.userId, name: nameOf(s.userId) }))
+          .sort((a, b) => a.name.localeCompare(b.name))
+      : null,
+  };
 }
