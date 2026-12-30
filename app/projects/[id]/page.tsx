@@ -5,6 +5,7 @@ import { AddPeople } from "@/components/project-members/add-people";
 import { InviteToProject } from "@/components/project-members/invite-to-project";
 import { RemoveMemberButton } from "@/components/project-members/remove-member-button";
 import { ArchiveButton } from "@/components/projects/archive-button";
+import { TrendSection } from "@/components/trend/trend-section";
 import { HistoryList } from "@/components/updates/history-list";
 import { buttonVariants } from "@/components/ui/button";
 import { RoleBadge } from "@/components/projects/role-badge";
@@ -14,6 +15,7 @@ import { listPendingProjectInvitations } from "@/lib/project-invitations";
 import { listAddableMembers } from "@/lib/project-members";
 import { listProjectMembers } from "@/lib/projects";
 import { listHistory } from "@/lib/history";
+import { getWeeklyTrend } from "@/lib/trend";
 import { listDrafts, type UpdateItem } from "@/lib/updates";
 import { cn } from "@/lib/utils";
 
@@ -49,15 +51,15 @@ async function Project({
     access.facts,
     archived ? "project:unarchive" : "project:archive",
   );
-  const [members, candidates, invitations, drafts, history] = await Promise.all(
-    [
+  const [members, candidates, invitations, drafts, history, trend] =
+    await Promise.all([
       listProjectMembers(access, project.id),
       canManageMembers ? listAddableMembers(access) : [],
       canManageMembers ? listPendingProjectInvitations(access) : [],
       listDrafts(access),
       listHistory(access),
-    ],
-  );
+      getWeeklyTrend(access),
+    ]);
 
   return (
     <div className="space-y-8">
@@ -76,6 +78,8 @@ async function Project({
           </p>
         )}
       </header>
+
+      <TrendSection rows={trend} />
 
       <section aria-labelledby="updates-heading" className="space-y-2">
         <div className="flex items-center justify-between gap-3">

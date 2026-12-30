@@ -74,6 +74,10 @@
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
   --radius: 0.625rem;
+  /* Stakeholder ratings, used by the trend chart. */
+  --rating-on-track: #059669;
+  --rating-at-risk: #d97706;
+  --rating-off-track: #dc2626;
   --sidebar: oklch(0.985 0 0);
   --sidebar-foreground: oklch(0.145 0 0);
   --sidebar-primary: oklch(0.205 0 0);
@@ -117,6 +121,9 @@
     --sidebar-accent-foreground: oklch(0.985 0 0);
     --sidebar-border: oklch(1 0 0 / 10%);
     --sidebar-ring: oklch(0.556 0 0);
+    --rating-on-track: #34d399;
+    --rating-at-risk: #fbbf24;
+    --rating-off-track: #f87171;
   }
 }
 
