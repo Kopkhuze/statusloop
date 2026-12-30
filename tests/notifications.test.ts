@@ -10,10 +10,16 @@ import {
 } from "vitest";
 
 import { client, db } from "@/db";
-import { notification, projectMember } from "@/db/schema";
+import { member, notification, projectMember } from "@/db/schema";
 import { forOrganization } from "@/db/scoped";
-import { requireProjectPermission } from "@/lib/access";
-import { notifyUpdatePosted } from "@/lib/notifications";
+import { requireOrgAccess, requireProjectPermission } from "@/lib/access";
+import {
+  countUnread,
+  listNotifications,
+  markAllRead,
+  markRead,
+  notifyUpdatePosted,
+} from "@/lib/notifications";
 import { respond } from "@/lib/responses";
 import {
   createDraft,
@@ -218,5 +224,120 @@ describe("who isn't notified", () => {
       }),
     );
     expect(await recipients()).toEqual([people.other]);
+  });
+});
+
+describe("reading notifications", () => {
+  let otherOrgId: string;
+  let otherProjectId: string;
+
+  beforeAll(async () => {
+    // Sid is also a stakeholder in a second organization.
+    otherOrgId = await f.org("Globex");
+    const otherLead = await f.person("Gia Globexlead", [[otherOrgId, "lead"]]);
+    await db.insert(member).values({
+      id: crypto.randomUUID(),
+      orgId: otherOrgId,
+      userId: people.stakeholder,
+      role: "stakeholder",
+    });
+    otherProjectId = await f.project(otherOrgId, "Gamma", [
+      [otherLead, "lead"],
+      [people.stakeholder, "stakeholder"],
+    ]);
+    getSession.mockResolvedValue(sessionFor(otherLead, otherOrgId));
+    const access = await requireProjectPermission(
+      otherProjectId,
+      "project:view",
+      "/",
+    );
+    await publishUpdate(access, null, sections);
+  });
+
+  // Start each test without the notifications earlier tests left in Acme.
+  beforeEach(async () => {
+    await db.delete(notification).where(eq(notification.orgId, orgId));
+  });
+
+  const orgAccessAs = async (userId: string, org = orgId) => {
+    getSession.mockResolvedValue(sessionFor(userId, org));
+    return requireOrgAccess("/");
+  };
+
+  it("counts only the current user's unread notifications in the active organization", async () => {
+    await published();
+    await published();
+    expect(await countUnread(await orgAccessAs(people.stakeholder))).toBe(2);
+    expect(
+      await countUnread(await orgAccessAs(people.stakeholder, otherOrgId)),
+    ).toBe(1);
+    expect(await countUnread(await orgAccessAs(people.admin))).toBe(0);
+  });
+
+  it("lists who did what on which project, newest first, linking to the update", async () => {
+    const first = await published();
+    await respond(await accessAs(people.stakeholder), first, {
+      rating: "on_track",
+    });
+    const second = await published();
+
+    const items = await listNotifications(
+      await orgAccessAs(people.stakeholder),
+    );
+    expect(
+      items
+        .slice(0, 2)
+        .map((n) => [n.type, n.actorName, n.projectName, n.href]),
+    ).toEqual([
+      [
+        "update_posted",
+        "Lee Lead",
+        "Apollo",
+        `/projects/${projectId}/updates/${second}`,
+      ],
+      [
+        "update_posted",
+        "Lee Lead",
+        "Apollo",
+        `/projects/${projectId}/updates/${first}`,
+      ],
+    ]);
+    const leadItems = await listNotifications(await orgAccessAs(people.lead));
+    expect(leadItems[0]).toMatchObject({
+      type: "response_received",
+      actorName: "Sid Stakeholder",
+      read: false,
+    });
+  });
+
+  it("marks one read, and only the user's own", async () => {
+    await published();
+    const access = await orgAccessAs(people.stakeholder);
+    const [item] = await listNotifications(access);
+    const before = await countUnread(access);
+
+    expect(await markRead(await orgAccessAs(people.other), item.id)).toBeNull();
+    expect(await countUnread(await orgAccessAs(people.stakeholder))).toBe(
+      before,
+    );
+
+    expect(await markRead(await orgAccessAs(people.stakeholder), item.id)).toBe(
+      item.href,
+    );
+    expect(await countUnread(await orgAccessAs(people.stakeholder))).toBe(
+      before - 1,
+    );
+  });
+
+  it("marks all read in the active organization only", async () => {
+    await published();
+    await markAllRead(await orgAccessAs(people.stakeholder));
+    expect(await countUnread(await orgAccessAs(people.stakeholder))).toBe(0);
+    expect(
+      await countUnread(await orgAccessAs(people.stakeholder, otherOrgId)),
+    ).toBe(1);
+    expect(await countUnread(await orgAccessAs(people.other))).toBeGreaterThan(
+      0,
+    );
   });
 });

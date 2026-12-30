@@ -81,6 +81,15 @@ function scopedQueries(orgId: string, executor: Executor) {
       >;
     },
 
+    /** How many rows of `table` in this organization match `where`. */
+    async count(table: OrgTable, where?: SQL): Promise<number> {
+      const [row] = await executor
+        .select({ n: sql<number>`count(*)::int` })
+        .from(table as PgTable)
+        .where(scoped(table, where));
+      return row.n;
+    },
+
     /** Inserts rows into this organization; `orgId` is filled in. */
     insert<T extends OrgTable>(
       table: T,

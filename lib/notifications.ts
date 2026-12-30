@@ -1,7 +1,9 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 
-import { notification, projectMember } from "@/db/schema";
+import { db } from "@/db";
+import { notification, project, projectMember, user } from "@/db/schema";
 import type { ScopedQueries } from "@/db/scoped";
+import type { OrgAccess } from "@/lib/access";
 
 // In-app notifications. They're created inside the transaction of whatever
 // caused them, so they exist exactly when that change does.
@@ -82,4 +84,96 @@ export async function notifyResponseReceived(
     type: "response_received",
     ...details,
   });
+}
+
+export type NotificationItem = {
+  id: string;
+  type: NotificationType;
+  actorName: string;
+  projectName: string;
+  href: string;
+  createdAt: Date;
+  read: boolean;
+};
+
+const mine = (access: OrgAccess) =>
+  eq(notification.recipientId, access.user.id);
+
+/** How many unread notifications the user has in the active organization. */
+export async function countUnread(access: OrgAccess): Promise<number> {
+  return access.db.count(
+    notification,
+    and(mine(access), isNull(notification.readAt)),
+  );
+}
+
+/** The user's most recent notifications in the active organization. */
+export async function listNotifications(
+  access: OrgAccess,
+  limit = 20,
+): Promise<NotificationItem[]> {
+  const rows = await access.db
+    .select(notification, mine(access))
+    .orderBy(desc(notification.createdAt))
+    .limit(limit);
+  if (rows.length === 0) {
+    return [];
+  }
+  const [actors, projects] = await Promise.all([
+    // Names of the people who caused them.
+    db
+      .select({ id: user.id, name: user.name })
+      .from(user)
+      .where(
+        inArray(
+          user.id,
+          rows.map((row) => row.actorId),
+        ),
+      ),
+    access.db.select(
+      project,
+      inArray(
+        project.id,
+        rows.map((row) => row.projectId),
+      ),
+    ),
+  ]);
+  const actorNames = new Map(actors.map((a) => [a.id, a.name]));
+  const projectNames = new Map(projects.map((p) => [p.id, p.name]));
+  return rows.map((row) => ({
+    id: row.id,
+    type: row.type as NotificationType,
+    actorName: actorNames.get(row.actorId) ?? "Someone",
+    projectName: projectNames.get(row.projectId) ?? "a project",
+    href: `/projects/${row.projectId}/updates/${row.updateId}`,
+    createdAt: row.createdAt,
+    read: row.readAt !== null,
+  }));
+}
+
+/** Marks one of the user's notifications read; returns where it points. */
+export async function markRead(
+  access: OrgAccess,
+  notificationId: string,
+): Promise<string | null> {
+  const [row] = await access.db
+    .update(
+      notification,
+      { readAt: new Date() },
+      and(mine(access), eq(notification.id, notificationId)),
+    )
+    .returning({
+      projectId: notification.projectId,
+      updateId: notification.updateId,
+    });
+  return row ? `/projects/${row.projectId}/updates/${row.updateId}` : null;
+}
+
+/** Marks all of the user's notifications in the active organization read. */
+export async function markAllRead(access: OrgAccess): Promise<void> {
+  await access.db.update(
+    notification,
+    { readAt: new Date() },
+    and(mine(access), isNull(notification.readAt)),
+  );
 }
