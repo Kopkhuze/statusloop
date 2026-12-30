@@ -1,0 +1,222 @@
+import { and, eq } from "drizzle-orm";
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
+
+import { client, db } from "@/db";
+import { notification, projectMember } from "@/db/schema";
+import { forOrganization } from "@/db/scoped";
+import { requireProjectPermission } from "@/lib/access";
+import { notifyUpdatePosted } from "@/lib/notifications";
+import { respond } from "@/lib/responses";
+import {
+  createDraft,
+  editPublished,
+  publishUpdate,
+  saveDraft,
+} from "@/lib/updates";
+
+import { fixtures, sessionFor } from "./fixtures";
+
+const { getSession } = vi.hoisted(() => ({ getSession: vi.fn() }));
+vi.mock("@/lib/auth", () => ({ auth: { api: { getSession } } }));
+vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
+
+const f = fixtures("notif");
+let orgId: string;
+let people: Record<
+  | "admin"
+  | "lead"
+  | "colead"
+  | "exLead"
+  | "stakeholder"
+  | "other"
+  | "exStakeholder",
+  string
+>;
+let projectId: string;
+
+const accessAs = async (userId: string) => {
+  getSession.mockResolvedValue(sessionFor(userId, orgId));
+  return requireProjectPermission(projectId, "project:view", "/");
+};
+
+const sections = { doneThisWeek: "Done", nextWeek: "Next", risksBlockers: "" };
+
+const allNotifications = () =>
+  db.select().from(notification).where(eq(notification.projectId, projectId));
+
+const recipients = async (type?: string) =>
+  (await allNotifications())
+    .filter((n) => !type || n.type === type)
+    .map((n) => n.recipientId)
+    .sort();
+
+async function published() {
+  const result = await publishUpdate(
+    await accessAs(people.lead),
+    null,
+    sections,
+  );
+  if (!result.ok) throw new Error(result.error);
+  return result.updateId;
+}
+
+beforeAll(async () => {
+  orgId = await f.org("Acme");
+  people = {
+    admin: await f.person("Ada Admin", [[orgId, "admin"]]),
+    lead: await f.person("Lee Lead", [[orgId, "lead"]]),
+    colead: await f.person("Col Colead", [[orgId, "lead"]]),
+    exLead: await f.person("Exa Exlead", [[orgId, "lead"]]),
+    stakeholder: await f.person("Sid Stakeholder", [[orgId, "stakeholder"]]),
+    other: await f.person("Oli Other", [[orgId, "stakeholder"]]),
+    exStakeholder: await f.person("Exo Exstake", [[orgId, "stakeholder"]]),
+  };
+});
+
+beforeEach(async () => {
+  projectId = await f.project(orgId, "Apollo", [
+    [people.lead, "lead"],
+    [people.colead, "lead"],
+    [people.exLead, "lead"],
+    [people.stakeholder, "stakeholder"],
+    [people.other, "stakeholder"],
+    [people.exStakeholder, "stakeholder"],
+  ]);
+  for (const id of [people.exLead, people.exStakeholder]) {
+    await db
+      .update(projectMember)
+      .set({ removedAt: new Date() })
+      .where(
+        and(
+          eq(projectMember.projectId, projectId),
+          eq(projectMember.userId, id),
+        ),
+      );
+  }
+});
+
+afterAll(async () => {
+  await f.cleanup();
+  await client.end();
+});
+
+const sorted = (...ids: string[]) => [...ids].sort();
+
+describe("publishing", () => {
+  it("notifies every active stakeholder and nobody else", async () => {
+    const updateId = await published();
+    expect(await recipients()).toEqual(
+      sorted(people.stakeholder, people.other),
+    );
+    expect(await allNotifications()).toContainEqual(
+      expect.objectContaining({
+        orgId,
+        type: "update_posted",
+        actorId: people.lead,
+        projectId,
+        updateId,
+        responseId: null,
+        readAt: null,
+      }),
+    );
+  });
+
+  it("notifies when a draft is published, but not when it's saved", async () => {
+    const access = await accessAs(people.lead);
+    const draft = await createDraft(access, sections);
+    if (!draft.ok) throw new Error(draft.error);
+    await saveDraft(access, draft.updateId, { ...sections, nextWeek: "Later" });
+    expect(await allNotifications()).toEqual([]);
+
+    await publishUpdate(access, draft.updateId, sections);
+    expect(await recipients()).toEqual(
+      sorted(people.stakeholder, people.other),
+    );
+  });
+
+  it("doesn't notify anyone when a published update is edited", async () => {
+    const updateId = await published();
+    const before = (await allNotifications()).length;
+    await editPublished(await accessAs(people.colead), updateId, {
+      ...sections,
+      nextWeek: "Changed",
+    });
+    expect(await allNotifications()).toHaveLength(before);
+  });
+});
+
+describe("responding", () => {
+  it("notifies every active lead of a new response", async () => {
+    const updateId = await published();
+    await respond(await accessAs(people.stakeholder), updateId, {
+      rating: "at_risk",
+    });
+
+    const received = (await allNotifications()).filter(
+      (n) => n.type === "response_received",
+    );
+    expect(received.map((n) => n.recipientId).sort()).toEqual(
+      sorted(people.lead, people.colead),
+    );
+    expect(received[0]).toMatchObject({
+      actorId: people.stakeholder,
+      updateId,
+      responseId: expect.any(String),
+    });
+  });
+
+  it("doesn't notify anyone when a response is edited", async () => {
+    const updateId = await published();
+    const access = await accessAs(people.stakeholder);
+    await respond(access, updateId, { rating: "at_risk" });
+    await respond(access, updateId, {
+      rating: "on_track",
+      comment: "Better now",
+    });
+    expect(await recipients("response_received")).toEqual(
+      sorted(people.lead, people.colead),
+    );
+  });
+});
+
+describe("who isn't notified", () => {
+  it("leaves out removed members", async () => {
+    const updateId = await published();
+    await respond(await accessAs(people.other), updateId, {
+      rating: "on_track",
+    });
+    const all = await recipients();
+    expect(all).not.toContain(people.exLead);
+    expect(all).not.toContain(people.exStakeholder);
+  });
+
+  it("leaves out an org admin who isn't on the project", async () => {
+    const updateId = await published();
+    await respond(await accessAs(people.other), updateId, {
+      rating: "on_track",
+    });
+    expect(await recipients()).not.toContain(people.admin);
+  });
+
+  it("leaves out the person who caused it", async () => {
+    const updateId = await published();
+    await db.delete(notification).where(eq(notification.projectId, projectId));
+    // As if a stakeholder had caused the notification about the update.
+    await forOrganization(orgId).transaction((tx) =>
+      notifyUpdatePosted(tx, {
+        actorId: people.stakeholder,
+        projectId,
+        updateId,
+      }),
+    );
+    expect(await recipients()).toEqual([people.other]);
+  });
+});

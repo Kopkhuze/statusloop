@@ -50,6 +50,13 @@
       "when": 1798615279386,
       "tag": "0006_responses",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798616981205,
+      "tag": "0007_notifications",
+      "breakpoints": true
     }
   ]
 }

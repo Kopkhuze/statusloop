@@ -3,6 +3,7 @@ import { and, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { db } from "@/db";
 import { projectUpdate, updateRevision, user } from "@/db/schema";
 import type { ProjectAccess } from "@/lib/access";
+import { notifyUpdatePosted } from "@/lib/notifications";
 import { can } from "@/lib/permissions";
 
 // Weekly updates on a project. A draft (published_at null) is only for the
@@ -211,30 +212,42 @@ export async function publishUpdate(
   }
 
   const publishedAt = new Date();
-  if (!updateId) {
-    const [created] = await access.db
-      .insert(projectUpdate, {
-        projectId: access.project.id,
-        authorId: access.user.id,
-        ...cleaned.sections,
-        publishedAt,
-      })
-      .returning({ id: projectUpdate.id });
-    return { ok: true, updateId: created.id };
-  }
-  const published = await access.db
-    .update(
-      projectUpdate,
-      { ...cleaned.sections, publishedAt },
-      and(draftsOf(access), eq(projectUpdate.id, updateId)),
-    )
-    .returning({ id: projectUpdate.id });
-  return published.length > 0
-    ? { ok: true, updateId }
-    : {
+  // The update and its notifications are saved together.
+  return access.db.transaction(async (tx) => {
+    let publishedId: string | undefined;
+    if (!updateId) {
+      const [created] = await tx
+        .insert(projectUpdate, {
+          projectId: access.project.id,
+          authorId: access.user.id,
+          ...cleaned.sections,
+          publishedAt,
+        })
+        .returning({ id: projectUpdate.id });
+      publishedId = created.id;
+    } else {
+      const [published] = await tx
+        .update(
+          projectUpdate,
+          { ...cleaned.sections, publishedAt },
+          and(draftsOf(access), eq(projectUpdate.id, updateId)),
+        )
+        .returning({ id: projectUpdate.id });
+      publishedId = published?.id;
+    }
+    if (!publishedId) {
+      return {
         ok: false,
         error: "That draft wasn't found. It may already be published.",
       };
+    }
+    await notifyUpdatePosted(tx, {
+      actorId: access.user.id,
+      projectId: access.project.id,
+      updateId: publishedId,
+    });
+    return { ok: true, updateId: publishedId };
+  });
 }
 
 /** The project's published updates, newest first. */

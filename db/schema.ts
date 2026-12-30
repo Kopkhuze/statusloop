@@ -324,3 +324,44 @@ export const response = pgTable(
     ),
   ],
 );
+
+// In-app notifications (no email in v1). read_at is null while unread.
+export const notification = pgTable(
+  "notification",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    orgId: text("org_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    recipientId: text("recipient_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    type: text("type").notNull(),
+    actorId: text("actor_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    projectId: text("project_id")
+      .notNull()
+      .references(() => project.id, { onDelete: "cascade" }),
+    updateId: text("update_id")
+      .notNull()
+      .references(() => projectUpdate.id, { onDelete: "cascade" }),
+    responseId: text("response_id").references(() => response.id, {
+      onDelete: "cascade",
+    }),
+    readAt: timestamp("read_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    index("notification_recipient_id_read_at_idx").on(
+      table.recipientId,
+      table.readAt,
+    ),
+    check(
+      "notification_type_check",
+      sql`${sql.identifier("type")} in ('update_posted', 'response_received')`,
+    ),
+  ],
+);

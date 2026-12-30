@@ -3,6 +3,7 @@ import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { projectMember, response, user } from "@/db/schema";
 import type { ProjectAccess } from "@/lib/access";
+import { notifyResponseReceived } from "@/lib/notifications";
 import { can } from "@/lib/permissions";
 import { ratingNames, type Rating } from "@/lib/ratings";
 import { getPublished } from "@/lib/updates";
@@ -69,21 +70,35 @@ export async function respond(
     return { ok: false, error: "That update wasn't found." };
   }
 
-  await access.db
-    .insert(response, {
-      updateId,
-      userId: access.user.id,
-      rating: input.rating,
-      comment: comment ?? null,
-    })
-    .onConflictDoUpdate({
-      target: [response.updateId, response.userId],
-      set: {
+  // The response and, for a first response, the leads' notifications are
+  // saved together.
+  await access.db.transaction(async (tx) => {
+    const [saved] = await tx
+      .insert(response, {
+        updateId,
+        userId: access.user.id,
         rating: input.rating,
-        ...(comment === undefined ? {} : { comment }),
-        updatedAt: sql`now()`,
-      },
-    });
+        comment: comment ?? null,
+      })
+      .onConflictDoUpdate({
+        target: [response.updateId, response.userId],
+        set: {
+          rating: input.rating,
+          ...(comment === undefined ? {} : { comment }),
+          updatedAt: sql`now()`,
+        },
+      })
+      // xmax is 0 only for a row this statement inserted, not one it updated.
+      .returning({ id: response.id, isNew: sql<boolean>`xmax = 0` });
+    if (saved.isNew) {
+      await notifyResponseReceived(tx, {
+        actorId: access.user.id,
+        projectId: access.project.id,
+        updateId,
+        responseId: saved.id,
+      });
+    }
+  });
   return { ok: true };
 }
 
