@@ -68,6 +68,28 @@ npm run db:migrate
 
 `.env` holds `DATABASE_URL`, which points at the database from `docker-compose.yml`, and the Better Auth settings: set `BETTER_AUTH_SECRET` to a random value (for example from `openssl rand -base64 32`) and keep `BETTER_AUTH_URL` as the address you open the app at. `.env` is gitignored; keep real connection strings and secrets out of the code. The database tests need the database running, so start the database before `npm test`.
 
+### Load sample data
+
+```bash
+npm run db:seed
+```
+
+This fills the local database with two organizations (Acme Corp and Globex), people in every role, projects with a few weeks of updates, responses and notifications, an archived project and a removed member. Running it again replaces the sample data with a fresh copy; it refuses to run when `NODE_ENV` is `production`. The tests also leave a fresh copy behind.
+
+Every sample login uses the password `statusloop-demo`:
+
+| Email                       | Who                                               |
+| --------------------------- | ------------------------------------------------- |
+| `ada@seed.statusloop.test`  | Acme admin                                        |
+| `leo@seed.statusloop.test`  | Acme lead, leads Website relaunch and Mobile app  |
+| `lia@seed.statusloop.test`  | Acme lead, leads Website relaunch and Office move |
+| `sam@seed.statusloop.test`  | Acme stakeholder                                  |
+| `sky@seed.statusloop.test`  | Acme stakeholder                                  |
+| `remy@seed.statusloop.test` | Acme stakeholder, removed from Website relaunch   |
+| `max@seed.statusloop.test`  | In both: Acme stakeholder and Globex lead         |
+| `gina@seed.statusloop.test` | Globex admin                                      |
+| `gus@seed.statusloop.test`  | Globex stakeholder                                |
+
 ### Change the database schema
 
 Tables are defined with Drizzle in `db/schema.ts`, and the app gets its database client from `db/index.ts`. After changing the schema:
