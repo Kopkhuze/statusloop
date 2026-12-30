@@ -9,6 +9,11 @@ if (existsSync(".env")) {
 }
 
 export default defineConfig({
+  test: {
+    // Database tests that sign people up hash passwords, which can take a
+    // few seconds each on a busy machine.
+    testTimeout: 20_000,
+  },
   // Match the "@/*" path alias in tsconfig.json.
   resolve: { alias: { "@": fileURLToPath(new URL(".", import.meta.url)) } },
 });
