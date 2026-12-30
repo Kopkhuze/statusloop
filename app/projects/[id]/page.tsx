@@ -1,11 +1,19 @@
 import { Suspense } from "react";
 
 import { AddPeople } from "@/components/project-members/add-people";
+import { InviteToProject } from "@/components/project-members/invite-to-project";
 import { RoleBadge } from "@/components/projects/role-badge";
 import { requireProjectPermission } from "@/lib/access";
 import { can } from "@/lib/permissions";
+import { listPendingProjectInvitations } from "@/lib/project-invitations";
 import { listAddableMembers } from "@/lib/project-members";
 import { listProjectMembers } from "@/lib/projects";
+
+const dateFormat = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+});
 
 export default function ProjectPage({ params }: PageProps<"/projects/[id]">) {
   return (
@@ -27,9 +35,10 @@ async function Project({
   );
   const { project } = access;
   const canManageMembers = can(access.facts, "project:manage-members");
-  const [members, candidates] = await Promise.all([
+  const [members, candidates, invitations] = await Promise.all([
     listProjectMembers(access, project.id),
     canManageMembers ? listAddableMembers(access) : [],
+    canManageMembers ? listPendingProjectInvitations(access) : [],
   ]);
 
   return (
@@ -77,6 +86,26 @@ async function Project({
             Add people
           </h2>
           <AddPeople projectId={project.id} candidates={candidates} />
+        </section>
+      )}
+
+      {canManageMembers && (
+        <section aria-labelledby="invite-heading" className="space-y-3">
+          <h2
+            id="invite-heading"
+            className="font-heading text-lg font-semibold"
+          >
+            Invite someone new
+          </h2>
+          <InviteToProject
+            projectId={project.id}
+            pending={invitations.map((invite) => ({
+              id: invite.id,
+              email: invite.email,
+              expiry: dateFormat.format(invite.expiresAt),
+              expired: invite.expired,
+            }))}
+          />
         </section>
       )}
     </div>
