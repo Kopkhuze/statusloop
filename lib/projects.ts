@@ -2,7 +2,7 @@ import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 
 import { db } from "@/db";
 import { project, projectMember, user } from "@/db/schema";
-import { canInOrg, type OrgAccess } from "@/lib/access";
+import { canInOrg, type OrgAccess, type ProjectAccess } from "@/lib/access";
 import { can, orgFacts, type Facts, type ProjectRole } from "@/lib/permissions";
 import {
   maxProjectDescriptionLength,
@@ -70,6 +70,7 @@ export type ProjectListItem = {
   description: string | null;
   /** The user's role on it, or "admin" for an org admin who isn't on it. */
   role: ProjectRole | "admin";
+  archived: boolean;
 };
 
 /**
@@ -78,6 +79,7 @@ export type ProjectListItem = {
  */
 export async function listProjects(
   access: OrgAccess,
+  options: { includeArchived?: boolean } = {},
 ): Promise<ProjectListItem[]> {
   const memberships = await access.db.select(
     projectMember,
@@ -98,7 +100,10 @@ export async function listProjects(
   const projects = await access.db
     .select(
       project,
-      seesAll ? undefined : inArray(project.id, [...roles.keys()]),
+      and(
+        seesAll ? undefined : inArray(project.id, [...roles.keys()]),
+        options.includeArchived ? undefined : isNull(project.archivedAt),
+      ),
     )
     .orderBy(asc(project.name));
 
@@ -108,6 +113,7 @@ export async function listProjects(
       name: p.name,
       description: p.description,
       role: roles.get(p.id) ?? ("admin" as const),
+      archived: p.archivedAt !== null,
     }))
     .filter((p) => can(projectFacts(access, p), "project:view"));
 }
@@ -165,3 +171,39 @@ const projectFacts = (
   projectRole: item.role === "admin" ? null : item.role,
   projectArchived: false,
 });
+
+/** Archives the project: it becomes read-only and drops off the list. */
+export async function archiveProject(
+  access: ProjectAccess,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (!can(access.facts, "project:archive")) {
+    return {
+      ok: false,
+      error: "Only the project's leads and organization admins can archive it.",
+    };
+  }
+  await access.db.update(
+    project,
+    { archivedAt: new Date() },
+    and(eq(project.id, access.project.id), isNull(project.archivedAt)),
+  );
+  return { ok: true };
+}
+
+export async function unarchiveProject(
+  access: ProjectAccess,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (!can(access.facts, "project:unarchive")) {
+    return {
+      ok: false,
+      error:
+        "Only the project's leads and organization admins can unarchive it.",
+    };
+  }
+  await access.db.update(
+    project,
+    { archivedAt: null },
+    eq(project.id, access.project.id),
+  );
+  return { ok: true };
+}

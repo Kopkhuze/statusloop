@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull, type SQL } from "drizzle-orm";
 
 import { db } from "@/db";
 import { member, projectMember, user } from "@/db/schema";
@@ -116,6 +116,55 @@ export async function addProjectMember(
     } else {
       await tx.insert(projectMember, { projectId, userId, projectRole: role });
     }
+    return { ok: true };
+  });
+}
+
+/**
+ * Removes someone from the project: they lose access, and their past
+ * responses are kept. The project always keeps at least one active lead.
+ */
+export async function removeProjectMember(
+  access: ProjectAccess,
+  userId: string,
+): Promise<Result> {
+  if (!can(access.facts, "project:manage-members")) {
+    return notAllowed;
+  }
+  const projectId = access.project.id;
+  const active = (where?: SQL) =>
+    and(
+      eq(projectMember.projectId, projectId),
+      isNull(projectMember.removedAt),
+      where,
+    );
+
+  return access.db.transaction(async (tx) => {
+    await tx.lockOrganization();
+    const [target] = await tx.select(
+      projectMember,
+      active(eq(projectMember.userId, userId)),
+    );
+    if (!target) {
+      return { ok: false, error: "They're not on this project." };
+    }
+    if (target.projectRole === "lead") {
+      const leads = await tx.select(
+        projectMember,
+        active(eq(projectMember.projectRole, "lead")),
+      );
+      if (leads.length <= 1) {
+        return {
+          ok: false,
+          error: "A project needs at least one lead. Add another lead first.",
+        };
+      }
+    }
+    await tx.update(
+      projectMember,
+      { removedAt: new Date() },
+      active(eq(projectMember.userId, userId)),
+    );
     return { ok: true };
   });
 }
