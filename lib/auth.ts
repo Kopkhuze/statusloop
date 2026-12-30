@@ -7,6 +7,7 @@ import { db } from "@/db";
 import * as schema from "@/db/schema";
 import { firstOrganizationId } from "@/lib/memberships";
 import { ac, orgRoles } from "@/lib/org-roles";
+import { addInvitedProjectMember } from "@/lib/project-invitations";
 
 // Reads BETTER_AUTH_SECRET and BETTER_AUTH_URL from the environment.
 export const auth = betterAuth({
@@ -46,7 +47,21 @@ export const auth = betterAuth({
       // so the tenant-scoping helper works on them too.
       schema: {
         member: { fields: { organizationId: "orgId" } },
-        invitation: { fields: { organizationId: "orgId" } },
+        invitation: {
+          fields: { organizationId: "orgId" },
+          // Set on invitations to a project (lib/project-invitations.ts).
+          additionalFields: {
+            projectId: { type: "string", required: false, input: false },
+          },
+        },
+      },
+      organizationHooks: {
+        afterAcceptInvitation: ({ invitation, member }) =>
+          addInvitedProjectMember({
+            organizationId: member.organizationId,
+            userId: member.userId,
+            projectId: invitation.projectId as string | null,
+          }),
       },
     }),
     // Lets server actions set the session cookie; keep it last.

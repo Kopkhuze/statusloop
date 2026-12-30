@@ -145,6 +145,10 @@ export const invitation = pgTable(
     inviterId: text("inviter_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
+    // Extension: accepting also adds them to this project as a stakeholder.
+    projectId: text("project_id").references(() => project.id, {
+      onDelete: "cascade",
+    }),
   },
   (table) => [
     index("invitation_org_id_idx").on(table.orgId),
