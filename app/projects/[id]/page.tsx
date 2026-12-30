@@ -1,7 +1,10 @@
 import { Suspense } from "react";
 
+import { AddPeople } from "@/components/project-members/add-people";
 import { RoleBadge } from "@/components/projects/role-badge";
 import { requireProjectPermission } from "@/lib/access";
+import { can } from "@/lib/permissions";
+import { listAddableMembers } from "@/lib/project-members";
 import { listProjectMembers } from "@/lib/projects";
 
 export default function ProjectPage({ params }: PageProps<"/projects/[id]">) {
@@ -23,7 +26,11 @@ async function Project({
     `/projects/${id}`,
   );
   const { project } = access;
-  const members = await listProjectMembers(access, project.id);
+  const canManageMembers = can(access.facts, "project:manage-members");
+  const [members, candidates] = await Promise.all([
+    listProjectMembers(access, project.id),
+    canManageMembers ? listAddableMembers(access) : [],
+  ]);
 
   return (
     <div className="space-y-8">
@@ -63,6 +70,15 @@ async function Project({
           ))}
         </ul>
       </section>
+
+      {canManageMembers && (
+        <section aria-labelledby="add-heading" className="space-y-3">
+          <h2 id="add-heading" className="font-heading text-lg font-semibold">
+            Add people
+          </h2>
+          <AddPeople projectId={project.id} candidates={candidates} />
+        </section>
+      )}
     </div>
   );
 }
