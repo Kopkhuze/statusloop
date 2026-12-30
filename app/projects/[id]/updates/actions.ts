@@ -4,7 +4,12 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { requireProjectPermission } from "@/lib/access";
-import { createDraft, saveDraft, type UpdateSections } from "@/lib/updates";
+import {
+  createDraft,
+  publishUpdate,
+  saveDraft,
+  type UpdateSections,
+} from "@/lib/updates";
 
 export type UpdateFormState = {
   error?: string;
@@ -19,7 +24,10 @@ const sectionsFrom = (form: FormData): UpdateSections => ({
   risksBlockers: String(form.get("risksBlockers") ?? ""),
 });
 
-/** Saves the form as a draft: a new one, or `updateId` if given. */
+/**
+ * Saves the form as a draft (a new one, or `updateId` if given), or publishes
+ * it when the Publish button was pressed.
+ */
 export async function saveDraftAction(
   projectId: string,
   updateId: string | null,
@@ -34,6 +42,15 @@ export async function saveDraftAction(
     projectPath,
   );
   const values = sectionsFrom(form);
+
+  if (form.get("intent") === "publish") {
+    const result = await publishUpdate(access, updateId, values);
+    if (!result.ok) {
+      return { error: result.error, field: result.field, values };
+    }
+    revalidatePath(projectPath);
+    redirect(projectPath);
+  }
 
   if (!updateId) {
     const result = await createDraft(access, values);

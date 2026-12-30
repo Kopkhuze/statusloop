@@ -5,6 +5,7 @@ import { AddPeople } from "@/components/project-members/add-people";
 import { InviteToProject } from "@/components/project-members/invite-to-project";
 import { RemoveMemberButton } from "@/components/project-members/remove-member-button";
 import { ArchiveButton } from "@/components/projects/archive-button";
+import { UpdateCard } from "@/components/updates/update-card";
 import { buttonVariants } from "@/components/ui/button";
 import { RoleBadge } from "@/components/projects/role-badge";
 import { requireProjectPermission } from "@/lib/access";
@@ -12,7 +13,7 @@ import { can } from "@/lib/permissions";
 import { listPendingProjectInvitations } from "@/lib/project-invitations";
 import { listAddableMembers } from "@/lib/project-members";
 import { listProjectMembers } from "@/lib/projects";
-import { listDrafts, type UpdateItem } from "@/lib/updates";
+import { listDrafts, listPublished, type UpdateItem } from "@/lib/updates";
 import { cn } from "@/lib/utils";
 
 const dateFormat = new Intl.DateTimeFormat("en-GB", {
@@ -47,12 +48,14 @@ async function Project({
     access.facts,
     archived ? "project:unarchive" : "project:archive",
   );
-  const [members, candidates, invitations, drafts] = await Promise.all([
-    listProjectMembers(access, project.id),
-    canManageMembers ? listAddableMembers(access) : [],
-    canManageMembers ? listPendingProjectInvitations(access) : [],
-    listDrafts(access),
-  ]);
+  const [members, candidates, invitations, drafts, published] =
+    await Promise.all([
+      listProjectMembers(access, project.id),
+      canManageMembers ? listAddableMembers(access) : [],
+      canManageMembers ? listPendingProjectInvitations(access) : [],
+      listDrafts(access),
+      listPublished(access),
+    ]);
 
   return (
     <div className="space-y-8">
@@ -110,9 +113,19 @@ async function Project({
             </ul>
           </div>
         )}
-        <p className="rounded-xl border border-dashed px-4 py-6 text-center text-muted-foreground">
-          No updates yet.
-        </p>
+        {published.length === 0 ? (
+          <p className="rounded-xl border border-dashed px-4 py-6 text-center text-muted-foreground">
+            No updates yet.
+          </p>
+        ) : (
+          <ol className="space-y-3">
+            {published.map((update) => (
+              <li key={update.id}>
+                <UpdateCard update={update} />
+              </li>
+            ))}
+          </ol>
+        )}
       </section>
 
       <section aria-labelledby="members-heading" className="space-y-2">

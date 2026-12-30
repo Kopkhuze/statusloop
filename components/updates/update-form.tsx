@@ -19,12 +19,12 @@ const sections = [
   {
     name: "doneThisWeek",
     label: "Done this week",
-    hint: "What the team finished or moved forward.",
+    hint: "What the team finished or moved forward. Required to publish.",
   },
   {
     name: "nextWeek",
     label: "Next week",
-    hint: "What's planned next.",
+    hint: "What's planned next. Required to publish.",
   },
   {
     name: "risksBlockers",
@@ -89,7 +89,23 @@ export function UpdateForm({
         </p>
       )}
       <div className="flex flex-col gap-3 sm:flex-row">
-        <Button type="submit" className="h-11 px-4" disabled={pending}>
+        <Button
+          type="submit"
+          name="intent"
+          value="publish"
+          className="h-11 px-4"
+          disabled={pending}
+        >
+          Publish
+        </Button>
+        <Button
+          type="submit"
+          name="intent"
+          value="save"
+          variant="outline"
+          className="h-11 px-4"
+          disabled={pending}
+        >
           Save draft
         </Button>
         <Link
